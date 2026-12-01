@@ -447,7 +447,9 @@ public class QqMusicClient {
             for (PlaylistItem item : candidates) {
                 if (item == null || item.getId() == null || item.getId().isEmpty()) continue;
                 if (!seen.add(item.getId())) continue;
-                if (!isPlaylistAccessible(item.getId())) continue;
+                // Trust the list upstream result; skip per-item detail verification.
+                // The old isPlaylistAccessible() check issued one serial detail request
+                // per playlist (N+1) and pushed first paint past 9s.
                 accessible.add(item);
                 if (accessible.size() >= pageSize) break;
             }

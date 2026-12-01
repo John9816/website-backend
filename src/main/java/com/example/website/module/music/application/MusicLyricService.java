@@ -178,7 +178,8 @@ public class MusicLyricService {
                 break;
             case KUWO:
                 MusicRequestBudget.ensureRemaining();
-                PlayInfo play = tfPay.play(source, id, MusicQuality.FLAC);
+                // tf-pay resolver retired (expired certs); Kuwo lyric fallback disabled.
+                PlayInfo play = null;
                 lyric = play == null ? null : play.getLyric();
                 provider = "tunefree";
                 break;

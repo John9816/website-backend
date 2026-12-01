@@ -467,12 +467,22 @@ public class MusicPlaybackService {
         return false;
     }
 
+    /**
+     * tf-pay resolver retired. The old tf-pay.sayqz.com / ums.sayqz.com endpoints
+     * have expired certificates and are no longer used at runtime. Keep the field
+     * injected for constructor/test compatibility, but skip every runtime call.
+     */
+    private PlayInfo disabledTfPayPlay(MusicSource source, String id, MusicQuality quality) {
+        log.debug("tf-pay resolver retired, skipped: {}/{}", source.getValue(), id);
+        return null;
+    }
+
     private PlayInfo playWithQualityFallback(MusicSource source, String id, MusicQuality requested) {
         MusicBusinessException lastNoUrl = null;
         for (MusicQuality q : degradeChainFrom(requested)) {
             MusicRequestBudget.ensureRemaining();
             try {
-                PlayInfo info = tfPay.play(source, id, q);
+                PlayInfo info = disabledTfPayPlay(source, id, q);
                 if (info == null) {
                     throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
                             "no playable url for " + source.getValue() + ":" + id);
@@ -538,7 +548,7 @@ public class MusicPlaybackService {
                 SongSearchItem pick = RecordingMatch.pick(hits, meta);
                 if (pick == null) continue;
 
-                PlayInfo alt = tfPay.play(other, pick.getId(), quality);
+                PlayInfo alt = disabledTfPayPlay(other, pick.getId(), quality);
                 if (alt == null) {
                     throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
                             "no playable url for " + other.getValue() + ":" + pick.getId());

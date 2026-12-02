@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -122,6 +124,7 @@ public class MusicPlaybackService {
                 PlayInfo response = copyWithFromCache(cached);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
+                proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 logPlayResolution(source, quality, "cache", startedNanos, true, null);
                 return response;
             }
@@ -145,6 +148,7 @@ public class MusicPlaybackService {
                 PlayInfo response = copyPlayInfo(resolved);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
+                proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 boolean cacheHit = Boolean.TRUE.equals(response.getFromCache());
                 logPlayResolution(source, quality, cacheHit ? "cache" : "upstream", startedNanos, cacheHit, null);
                 return response;
@@ -744,6 +748,37 @@ public class MusicPlaybackService {
             }
         }
         return false;
+    }
+
+    /**
+     * Corporate/restricted networks often block direct access to third-party music CDNs
+     * (e.g. tunefree.sayqz.com, qqmusic CDN, netease CDN). Wrap such absolute play URLs
+     * in the same-origin media proxy provided by the ECS Node server (/_media?url=...).
+     * The browser then only talks to our own domain; the Node proxy follows redirects
+     * and relays Range requests server-side. Applied only to the response handed to the
+     * client — the cache keeps the original absolute URL so probes/TTL stay correct.
+     */
+    private PlayInfo proxyRemotePlayUrl(PlayInfo info) {
+        if (info == null) return info;
+        String url = info.getPlayUrl();
+        if (isEmpty(url)) return info;
+        HttpUrl parsed = HttpUrl.parse(url);
+        if (parsed == null) return info; // already relative (proxy or same-origin stream)
+        String scheme = parsed.scheme().toLowerCase(Locale.ROOT);
+        if (!"http".equals(scheme) && !"https".equals(scheme)) return info;
+        String host = parsed.host().toLowerCase(Locale.ROOT);
+        if (host.isEmpty() || isPrivateOrLocalHost(host)) return info;
+        // Only external plaintext sources need proxying; Qishui uses a same-origin stream
+        // path or a client-decrypted directUrl and must stay untouched.
+        MusicSource effective = info.getActualSource() != null
+                ? info.getActualSource() : info.getSource();
+        if (effective != MusicSource.QQ && effective != MusicSource.NETEASE
+                && effective != MusicSource.KUWO) {
+            return info;
+        }
+        String proxied = "/_media?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8);
+        info.setPlayUrl(proxied);
+        return info;
     }
 
     private SongSearchItem ensureMeta(MusicSource source, String id, SongSearchItem current) {

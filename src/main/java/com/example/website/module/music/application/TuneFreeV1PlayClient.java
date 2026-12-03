@@ -170,6 +170,9 @@ public class TuneFreeV1PlayClient {
                 asString(d.get("requestedQuality")), quality == null ? null : quality.getValue()));
         p.setActualQuality(asString(d.get("actualQuality")));
         p.setExpireSec(parseExpire(asString(d.get("expiresAt"))));
+        // Note: the v1 gateway returns only playUrl/expiresAt/quality/cacheHit —
+        // no track metadata. MusicPlaybackService fills name/artist/cover from
+        // the song catalog before the info reaches clients or playback history.
         return p;
     }
 

@@ -414,11 +414,13 @@ public class KuwoMusicClient implements AutoCloseable {
     }
 
     public PlaylistListView fetchPlaylists(int page, int pageSize) {
+        // Kuwo's pn is 0-based; convert the 1-based page like every other method in this client.
+        int pn = Math.max(0, page - 1);
         HttpUrl url = HttpUrl.parse(PLAYLIST_LIST_URL).newBuilder()
                 .addQueryParameter("loginUid", "0")
                 .addQueryParameter("loginSid", "0")
                 .addQueryParameter("appUid", "76039576")
-                .addQueryParameter("pn", String.valueOf(page))
+                .addQueryParameter("pn", String.valueOf(pn))
                 .addQueryParameter("rn", String.valueOf(pageSize))
                 .build();
         Request req = new Request.Builder()

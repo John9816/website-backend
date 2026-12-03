@@ -193,6 +193,11 @@ public class NeteaseMusicClient {
         if (al == null) al = asMap(s.get("al"));
         if (al != null) {
             v.setAlbum(asString(al.get("name")));
+            v.setCoverUrl(asString(al.get("picUrl")));
+        }
+        Object duration = s.get("duration");
+        if (duration instanceof Number) {
+            v.setDurationSec((int) (((Number) duration).longValue() / 1000));
         }
         return (v.getName() == null || v.getName().isEmpty()) ? null : v;
     }

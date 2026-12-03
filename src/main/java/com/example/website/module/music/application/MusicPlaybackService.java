@@ -124,6 +124,7 @@ public class MusicPlaybackService {
                 PlayInfo response = copyWithFromCache(cached);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
+                enrichMetadataFromCatalog(response, source, sid);
                 proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 logPlayResolution(source, quality, "cache", startedNanos, true, null);
                 return response;
@@ -148,6 +149,7 @@ public class MusicPlaybackService {
                 PlayInfo response = copyPlayInfo(resolved);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
+                enrichMetadataFromCatalog(response, source, sid);
                 proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 boolean cacheHit = Boolean.TRUE.equals(response.getFromCache());
                 logPlayResolution(source, quality, cacheHit ? "cache" : "upstream", startedNanos, cacheHit, null);
@@ -787,6 +789,31 @@ public class MusicPlaybackService {
 
     private static boolean isEmpty(String s) {
         return s == null || s.isEmpty();
+    }
+
+    private static boolean metaMissing(PlayInfo info) {
+        if (info == null) return false;
+        return isEmpty(info.getName()) || isEmpty(info.getArtist())
+                || isEmpty(info.getCoverUrl()) || info.getDurationSec() == null
+                || isEmpty(info.getAlbum());
+    }
+
+    /**
+     * The v1 play-URL gateway never returns track metadata, so /play responses and
+     * recorded playback history would otherwise show the raw song id as the title.
+     * Fill missing fields from the song catalog. This runs on the request thread
+     * after resolution (hedge cancellation is done), inside its own request budget
+     * scope so a slow catalog lookup can never consume the play resolution budget,
+     * and degrades silently — playback never depends on metadata being available.
+     */
+    private void enrichMetadataFromCatalog(PlayInfo info, MusicSource source, String sid) {
+        if (!metaMissing(info)) return;
+        try {
+            fillMissingMetadata(info, fetchSongInfoOn(source, sid));
+        } catch (RuntimeException ex) {
+            log.debug("Song metadata enrichment skipped for {}/{}: {}",
+                    source.getValue(), sid, ex.getMessage());
+        }
     }
 
     private static void fillMissingMetadata(PlayInfo info, SongSearchItem meta) {

@@ -55,18 +55,21 @@ public class QqSyncService {
     private final UserPlaylistRepository playlists;
     private final UserPlaylistItemRepository playlistItems;
     private final ObjectMapper mapper;
+    private final QqSignedClient signed;
     private final OkHttpClient http;
 
     public QqSyncService(QqCredentialStore store,
                          MusicFavoriteRepository favorites,
                          UserPlaylistRepository playlists,
                          UserPlaylistItemRepository playlistItems,
-                         ObjectMapper mapper) {
+                         ObjectMapper mapper,
+                         QqSignedClient signed) {
         this.store = store;
         this.favorites = favorites;
         this.playlists = playlists;
         this.playlistItems = playlistItems;
         this.mapper = mapper;
+        this.signed = signed;
         this.http = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
@@ -188,16 +191,25 @@ public class QqSyncService {
         return result;
     }
 
-    /** Batch write with a pause between batches; counts successes individually. */
+    /**
+     * Batch write with a pause between batches; counts successes individually.
+     *
+     * <p>Writes to the special "我喜欢" folder (dirId 201) MUST use the zzc-sign + ag-1 encrypted
+     * musics channel; the plaintext musicu channel always returns business code 80105 there.
+     * Ordinary playlists keep the already-verified plaintext channel.</p>
+     */
     private void writeBatched(QqCredential c, long dirId, long tid,
                               List<SongRef> pending, List<String> labels, Result result) {
+        boolean liked = dirId == LIKED_DIR_ID;
         for (int from = 0; from < pending.size(); from += WRITE_BATCH) {
             int to = Math.min(from + WRITE_BATCH, pending.size());
             List<SongRef> chunk = pending.subList(from, to);
             Map<String, Object> param = new LinkedHashMap<>();
             param.put("dirId", dirId);
-            param.put("tid", tid);
-            param.put("bFmtUtf8", true);
+            if (!liked) {
+                param.put("tid", tid);
+                param.put("bFmtUtf8", true);
+            }
             List<Map<String, Object>> infos = new ArrayList<>();
             for (SongRef s : chunk) {
                 Map<String, Object> info = new LinkedHashMap<>();
@@ -207,8 +219,13 @@ public class QqSyncService {
             }
             param.put("v_songInfo", infos);
             try {
-                JsonNode data = cgi(c, "music.musicasset.PlaylistDetailWrite", "AddSonglist", param, true);
-                int ret = data.path("retCode").asInt(-1);
+                int ret;
+                if (liked) {
+                    ret = writeLikedSigned(c, param);
+                } else {
+                    JsonNode data = cgi(c, "music.musicasset.PlaylistDetailWrite", "AddSonglist", param, true);
+                    ret = data.path("retCode").asInt(-1);
+                }
                 if (ret == 0) {
                     result.added += chunk.size();
                     for (int i = from; i < to; i++)
@@ -222,10 +239,11 @@ public class QqSyncService {
                 String msg = safeMsg(e);
                 boolean likedBlocked = msg.contains("80105");
                 String reason = likedBlocked
-                        ? "该 QQ 账号限制了「我喜欢」红心写入（QQ 返回 80105），可改用歌单同步"
+                        ? "该 QQ 账号限制了「我喜欢」红心写入（QQ 返回 80105）：通常是因为当前使用微信扫码登录，"
+                          + "QQ 音乐对微信登录态限制红心写入。可改用 QQ 号登录重新授权，或先用「歌单同步」代替"
                         : msg;
-                // 80105 is a platform-side restriction on the account, not a data error: report
-                // it as skipped with a clear reason instead of counting it as a hard failure.
+                // 80105 is a platform-side account restriction, not a data error: report as
+                // skipped with an actionable reason instead of counting it as a hard failure.
                 if (likedBlocked) result.skipped += chunk.size(); else result.failed += chunk.size();
                 for (int i = from; i < to; i++)
                     result.details.add(detail(labels.get(i), likedBlocked ? "skipped" : "failed", reason));
@@ -234,6 +252,45 @@ public class QqSyncService {
             }
             if (to < pending.size()) pause();
         }
+    }
+
+    /**
+     * Write to dirId 201 via the signed/encrypted channel. Checks outer code, block code and
+     * retCode — all must be 0. Returns retCode (0 on success) or throws a MusicBusinessException
+     * carrying the first nonzero code (so 80105 surfaces precisely).
+     */
+    private int writeLikedSigned(QqCredential c, Map<String, Object> param) {
+        String uin = numericUin(c);
+        String mk = nullToEmpty(c.getMusickey());
+        String cookie = "uin=" + uin + "; qqmusic_uin=" + uin + "; wxuin=" + uin
+                + "; login_type=2; qm_keyst=" + mk + "; qqmusic_key=" + mk;
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("comm", QqSignedClient.comm(uin, mk));
+        Map<String, Object> envelope = new LinkedHashMap<>();
+        envelope.put("module", "music.musicasset.PlaylistDetailWrite");
+        envelope.put("method", "AddSonglist");
+        envelope.put("param", param);
+        payload.put("playlist", envelope);
+
+        JsonNode root;
+        try {
+            root = signed.post(cookie, payload);
+        } catch (IllegalStateException e) {
+            throw upstream("signed channel: " + e.getMessage());
+        }
+        int outer = root.path("code").asInt(-1);
+        if (outer != 0) {
+            if (outer == 1000 || outer == 104400 || outer == 104401) throw missing("QQ 音乐授权已失效，请重新绑定");
+            throw upstream("signed outer code=" + outer);
+        }
+        JsonNode block = root.path("playlist");
+        int code = block.path("code").asInt(-1);
+        if (code != 0) {
+            throw new MusicBusinessException(MusicErrorCode.UPSTREAM_PLAYLIST_FAILED,
+                    "QQ 音乐拒绝写入（code=" + code + "）");
+        }
+        int ret = block.path("data").path("retCode").asInt(-1);
+        return ret;
     }
 
     /** Resolve a site song to a QQ numeric song id + type. */

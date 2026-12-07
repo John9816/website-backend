@@ -11,7 +11,9 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -148,23 +150,27 @@ public class QqAuthClient {
         log.info("QQ auth check-sig target host={} path={}", sig.host(), sig.encodedPath());
         String jumpUrl;
         String pSkey;
+        List<String> jar = new ArrayList<>();
         try (Response resp = http.newCall(new Request.Builder().url(sig).header("User-Agent", UA).get().build()).execute()) {
             if (resp.code() != 302) throw fail("check-sig", "HTTP " + resp.code());
             jumpUrl = resp.header("Location");
+            logSetCookies(resp, "check-sig");
+            jar.addAll(cookiesFrom(resp));
             pSkey = cookieOf(resp, "p_skey", "graph.qq.com");
+            if (pSkey == null) {
+                for (String c : jar) if (c.startsWith("p_skey=")) { pSkey = c.substring(7); break; }
+            }
+            if (pSkey != null) jar.add("p_skey=" + pSkey);
+            log.info("QQ auth cookie jar size={}", jar.size());
         } catch (IOException e) {
             throw fail("check-sig", e.getMessage());
         }
         if (jumpUrl == null || pSkey == null) throw fail("check-sig", "missing redirect or p_skey");
         log.info("QQ auth login_jump target raw={}", jumpUrl);
-        HttpUrl jump = trustedQq(jumpUrl, "login-jump", "login_jump");
-
-        // Consume login_jump (keeps graph cookies warm).
-        try (Response resp = http.newCall(new Request.Builder().url(jump).header("User-Agent", UA).get().build()).execute()) {
-            if (resp.code() != 200) throw fail("login-jump", "HTTP " + resp.code());
-        } catch (IOException e) {
-            throw fail("login-jump", e.getMessage());
-        }
+        // login_jump is only the browser's bridge into graph.qq.com. The proven pure-HTTP
+        // flow goes check_sig → authorize directly; consuming login_jump here can disturb
+        // the graph session, so validate the URL and skip the extra request.
+        trustedQq(jumpUrl, "login-jump", "login_jump");
 
         // authorize → redirect carries the OAuth code.
         String state = java.util.UUID.randomUUID().toString().replace("-", "");
@@ -190,10 +196,45 @@ public class QqAuthClient {
         String code;
         try (Response resp = http.newCall(new Request.Builder().url(AUTHORIZE)
                 .header("User-Agent", UA)
-                .header("Cookie", "p_skey=" + pSkey)
+                .header("Cookie", cookieHeader(jar))
                 .post(form).build()).execute()) {
             if (resp.code() != 302) throw fail("authorize", "HTTP " + resp.code());
-            HttpUrl back = HttpUrl.parse(resp.header("Location"));
+            String backRaw = resp.header("Location");
+            HttpUrl back = HttpUrl.parse(backRaw);
+            log.warn("QQ auth authorize redirect status={} host={} path={} queryKeys={}",
+                    resp.code(),
+                    back == null ? null : back.host(),
+                    back == null ? null : back.encodedPath(),
+                    back == null ? null : back.queryParameterNames());
+            // QQ Connect may route authorize through the standard consent/show page first.
+            // The page's JS auto-submits a confirmation POST back to /oauth2.0/authorize.
+            // Reproduce that confirmation with the same parameters and cookies.
+            if (back != null && "graph.qq.com".equals(back.host())
+                    && "/oauth2.0/show".equals(back.encodedPath())) {
+                HttpUrl show = back;
+                log.info("QQ auth authorize show page queryKeys={}", show.queryParameterNames());
+                try (Response showResp = http.newCall(new Request.Builder().url(show)
+                        .header("User-Agent", UA)
+                        .header("Cookie", cookieHeader(jar))
+                        .get().build()).execute()) {
+                    String nextRaw = showResp.header("Location");
+                    if (showResp.code() == 302 && nextRaw != null) {
+                        back = HttpUrl.parse(nextRaw);
+                    } else if (showResp.code() == 200 && showResp.body() != null) {
+                        logSetCookies(showResp, "show-page");
+                        String html = showResp.body().string();
+                        jar.addAll(cookiesFrom(showResp));
+                        log.info("QQ auth show page htmlBytes={} isNeedLogin={}",
+                                html.length(), html.contains("Q.isNeedLogin = false"));
+                    } else {
+                        throw fail("authorize", "show page HTTP " + showResp.code());
+                    }
+                }
+                if (back == null || ("graph.qq.com".equals(back.host())
+                        && "/oauth2.0/show".equals(back.encodedPath()))) {
+                    back = confirmAuthorize(show, jar, pSkey);
+                }
+            }
             if (back == null || !"y.qq.com".equals(back.host()) || !"/portal/wx_redirect.html".equals(back.encodedPath()))
                 throw fail("authorize", "unexpected redirect");
             String c = back.queryParameter("code");
@@ -206,6 +247,72 @@ public class QqAuthClient {
         }
 
         return qqLogin(code);
+    }
+
+    /** Reproduce the consent-page JavaScript confirmation POST to QQ Connect. */
+    private HttpUrl confirmAuthorize(HttpUrl show, List<String> jar, String pSkey) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            FormBody form = new FormBody.Builder()
+                    .add("response_type", param(show, "response_type", "code"))
+                    .add("client_id", param(show, "client_id", CONNECT_CLIENT_ID))
+                    .add("redirect_uri", param(show, "redirect_uri", REDIRECT_URI))
+                    .add("scope", param(show, "scope", SCOPE))
+                    .add("state", param(show, "state", ""))
+                    .add("switch", param(show, "switch", ""))
+                    .add("from_ptlogin", "1")
+                    .add("src", "1")
+                    .add("update_auth", attempt == 0 ? "1" : "0")
+                    .add("openapi", "1010_1030")
+                    .add("g_tk", String.valueOf(hash33(pSkey, 5381)))
+                    .add("auth_time", String.valueOf(System.currentTimeMillis()))
+                    .add("ui", java.util.UUID.randomUUID().toString())
+                    .build();
+            log.info("QQ auth authorize confirm attempt={} updateAuth={}", attempt + 1, attempt == 0 ? 1 : 0);
+            try (Response resp = http.newCall(new Request.Builder().url(AUTHORIZE)
+                    .header("User-Agent", UA)
+                    .header("Cookie", cookieHeader(jar))
+                    .post(form).build()).execute()) {
+                if (resp.code() != 302 || resp.header("Location") == null) {
+                    log.warn("QQ auth authorize confirm HTTP={} bodyPrefix={}", resp.code(), bodyPrefix(resp, 300));
+                    continue;
+                }
+                HttpUrl next = HttpUrl.parse(resp.header("Location"));
+                if (next == null || !"https".equals(next.scheme())) {
+                    log.warn("QQ auth authorize confirm unsafe next url={}", resp.header("Location"));
+                    continue;
+                }
+                log.info("QQ auth authorize confirm next host={} path={} queryKeys={}",
+                        next.host(), next.encodedPath(), next.queryParameterNames());
+                if ("graph.qq.com".equals(next.host())
+                        && "/oauth2.0/show".equals(next.encodedPath())) {
+                    continue;
+                }
+                if ("y.qq.com".equals(next.host())
+                        && next.encodedPath() != null
+                        && next.encodedPath().contains("wx_redirect")) {
+                    return next;
+                }
+                throw fail("authorize-confirm", "unexpected redirect host=" + next.host());
+            } catch (IOException e) {
+                throw fail("authorize-confirm", e.getMessage());
+            }
+        }
+        throw fail("authorize-confirm", "no callback after confirmation");
+    }
+
+    private static String param(HttpUrl url, String key, String fallback) {
+        String v = url.queryParameter(key);
+        return v == null || v.isEmpty() ? fallback : v;
+    }
+
+    private static String bodyPrefix(Response resp, int max) {
+        try {
+            if (resp.body() == null) return "";
+            String s = resp.body().string();
+            return s.substring(0, Math.min(max, s.length()));
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     /** Exchange the QQ Connect OAuth code for a QQ Music credential via musicu QQLogin. */
@@ -305,6 +412,52 @@ public class QqAuthClient {
 
     private static boolean isPng(byte[] b) {
         return b != null && b.length > 8 && (b[0] & 0xff) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+    }
+
+    /** Log Set-Cookie metadata only (name/domain/path/flags), never values. */
+    private static void logSetCookies(Response resp, String phase) {
+        for (String header : resp.headers("Set-Cookie")) {
+            String[] parts = header.split(";");
+            String kv = parts[0].trim();
+            int eq = kv.indexOf('=');
+            String name = eq > 0 ? kv.substring(0, eq).trim() : "?";
+            String domain = "";
+            String path = "";
+            String maxAge = "";
+            for (int i = 1; i < parts.length; i++) {
+                String p = parts[i].trim();
+                String lower = p.toLowerCase(Locale.ROOT);
+                if (lower.startsWith("domain=")) domain = p.substring(7);
+                else if (lower.startsWith("path=")) path = p.substring(5);
+                else if (lower.startsWith("max-age=")) maxAge = p.substring(8);
+            }
+            log.info("QQ auth {} set-cookie name={} domain={} path={} maxAge={}",
+                    phase, name, domain, path, maxAge);
+        }
+    }
+
+    /** Collect all non-expired Set-Cookie name=value pairs, preserving duplicates by domain. */
+    private static List<String> cookiesFrom(Response resp) {
+        List<String> jar = new ArrayList<>();
+        for (String header : resp.headers("Set-Cookie")) {
+            String[] parts = header.split(";", 2);
+            String kv = parts[0].trim();
+            int eq = kv.indexOf('=');
+            if (eq <= 0) continue;
+            String name = kv.substring(0, eq).trim();
+            String value = kv.substring(eq + 1).trim();
+            if (name.isEmpty() || value.isEmpty()
+                    || header.toLowerCase(Locale.ROOT).contains("max-age=0")) {
+                continue;
+            }
+            jar.add(name + "=" + value);
+        }
+        return jar;
+    }
+
+    /** Serialize a cookie jar into a Cookie request header (values only, no attributes). */
+    private static String cookieHeader(List<String> jar) {
+        return String.join("; ", jar);
     }
 
     /** Extract a Set-Cookie value scoped to the exact domain (ignores clearing entries). */

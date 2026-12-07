@@ -141,7 +141,11 @@ public class QqAuthClient {
      * Runs the whole exchange; never replayable because upstream check_sig is single-use.
      */
     public QqCredential complete(String checkSigUrl) {
-        HttpUrl sig = trusted(checkSigUrl, CHECK_SIG_HOST, "/check_sig", "check-sig");
+        // QQ rotates these edge hosts/paths over time, so validate that the URL stays on a
+        // trusted Tencent domain rather than pinning one exact host+path. Log the real target
+        // (host+path only, never the token-bearing query) to make future changes diagnosable.
+        HttpUrl sig = trustedQq(checkSigUrl, "check-sig", "check_sig");
+        log.info("QQ auth check-sig target host={} path={}", sig.host(), sig.encodedPath());
         String jumpUrl;
         String pSkey;
         try (Response resp = http.newCall(new Request.Builder().url(sig).header("User-Agent", UA).get().build()).execute()) {
@@ -152,7 +156,8 @@ public class QqAuthClient {
             throw fail("check-sig", e.getMessage());
         }
         if (jumpUrl == null || pSkey == null) throw fail("check-sig", "missing redirect or p_skey");
-        HttpUrl jump = trusted(jumpUrl, "graph.qq.com", "/oauth2.0/login_jump", "login-jump");
+        log.info("QQ auth login_jump target raw={}", jumpUrl);
+        HttpUrl jump = trustedQq(jumpUrl, "login-jump", "login_jump");
 
         // Consume login_jump (keeps graph cookies warm).
         try (Response resp = http.newCall(new Request.Builder().url(jump).header("User-Agent", UA).get().build()).execute()) {
@@ -330,7 +335,26 @@ public class QqAuthClient {
         HttpUrl u = HttpUrl.parse(raw);
         if (u == null || !"https".equals(u.scheme()) || !host.equals(u.host())
                 || !path.equals(u.encodedPath()) || u.username() != null || u.password() != null)
-            throw fail(phase, "unsafe redirect");
+            throw fail(phase, "unsafe redirect: host=" + (u == null ? "?" : u.host()));
+        return u;
+    }
+
+    /**
+     * Looser allow-list for QQ's rotates edge endpoints: any https URL whose host is a
+     * Tencent qq.com domain and whose path contains {@code marker}. Still blocks off-domain
+     * redirects (open-redirect) while tolerating host/path drift.
+     */
+    private static HttpUrl trustedQq(String raw, String phase, String marker) {
+        HttpUrl u = HttpUrl.parse(raw);
+        if (u == null || !"https".equals(u.scheme()) || u.username() != null || u.password() != null)
+            throw fail(phase, "unsafe redirect: unparsable or non-https");
+        String host = u.host().toLowerCase(Locale.ROOT);
+        boolean tencent = host.equals("qq.com") || host.endsWith(".qq.com");
+        boolean pathOk = u.encodedPath() != null && u.encodedPath().contains(marker);
+        if (!tencent || !pathOk) {
+            log.warn("QQ auth {} rejected redirect host={} path={}", phase, host, u.encodedPath());
+            throw fail(phase, "unsafe redirect: host=" + host + " path=" + u.encodedPath());
+        }
         return u;
     }
 

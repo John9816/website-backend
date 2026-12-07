@@ -370,6 +370,11 @@ public class QqAuthClient {
         QqCredential c = new QqCredential();
         String mid = firstText(d, "str_musicid", "musicid", "uin", "encryptUin");
         c.setMusicid(mid);
+        c.setStrMusicid(firstText(d, "str_musicid", "encryptUin"));
+        c.setNumericUin(firstText(d, "musicid", "uin"));
+        if (c.getStrMusicid() == null || c.getStrMusicid().isEmpty()) c.setStrMusicid(mid);
+        if ((c.getNumericUin() == null || c.getNumericUin().isEmpty()) && mid != null && mid.matches("\\d+"))
+            c.setNumericUin(mid);
         c.setMusickey(firstText(d, "musickey"));
         c.setRefreshToken(firstText(d, "refresh_token"));
         c.setRefreshKey(firstText(d, "refresh_key"));

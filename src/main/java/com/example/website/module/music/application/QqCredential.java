@@ -20,8 +20,12 @@ import java.time.Instant;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class QqCredential {
-    /** Numeric QQ/music account id (musicid / str_musicid). Stored as string to preserve 19-digit ids. */
+    /** Account id used by current signed-in reads; mirrors str_musicid when upstream returns it. */
     private String musicid;
+    /** Encrypted UIN (str_musicid / encryptUin), used by QQ Music web account endpoints. */
+    private String strMusicid;
+    /** Numeric UIN (musicid / uin), used by GetPlaylistByUin. */
+    private String numericUin;
     /** Playback/session key (musickey). Sent upstream as authst / qm_keyst. */
     private String musickey;
     /** Optional refresh token returned by login. */

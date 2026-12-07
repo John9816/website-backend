@@ -88,7 +88,8 @@ public class QqDiscoveryService {
         }
     }
 
-    private SongSearchItem mapTrack(JsonNode t) {
+    /** Shared mapper so other QQ account-scoped reads can reuse the same track shape. */
+    public static SongSearchItem mapTrack(JsonNode t) {
         SongSearchItem v = new SongSearchItem();
         v.setSource(MusicSource.QQ);
         String mid = text(t, "mid");

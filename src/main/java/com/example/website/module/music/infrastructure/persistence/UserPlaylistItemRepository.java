@@ -5,11 +5,14 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UserPlaylistItemRepository extends JpaRepository<UserPlaylistItem, Long> {
 
     Page<UserPlaylistItem> findByPlaylistIdOrderBySortOrderAscIdAsc(Long playlistId, Pageable pageable);
+
+    List<UserPlaylistItem> findByPlaylistIdOrderBySortOrderAscIdAsc(Long playlistId);
 
     Optional<UserPlaylistItem> findByIdAndPlaylistId(Long id, Long playlistId);
 

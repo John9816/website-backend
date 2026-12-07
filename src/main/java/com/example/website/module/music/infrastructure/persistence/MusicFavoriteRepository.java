@@ -12,6 +12,8 @@ public interface MusicFavoriteRepository extends JpaRepository<MusicFavorite, Lo
 
     Page<MusicFavorite> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
 
+    List<MusicFavorite> findByUserIdOrderByCreatedAtAscIdAsc(Long userId);
+
     long countByUserId(Long userId);
 
     Optional<MusicFavorite> findByUserIdAndSourceAndSongId(Long userId, String source, String songId);

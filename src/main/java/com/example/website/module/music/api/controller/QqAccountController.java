@@ -1,0 +1,68 @@
+package com.example.website.module.music.api.controller;
+
+import com.example.website.common.ApiResponse;
+import com.example.website.module.identity.application.UserScopeService;
+import com.example.website.module.music.api.dto.QqAccountView;
+import com.example.website.module.music.application.QqAccountService;
+import com.example.website.module.music.application.QqDiscoveryService;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** QQ Music account binding: QR start / poll / status / refresh / unbind. */
+@RestController
+@RequestMapping("/api/v1/music/qq")
+@RequiredArgsConstructor
+public class QqAccountController {
+    private final QqAccountService service;
+    private final QqDiscoveryService discovery;
+    private final UserScopeService users;
+
+    @PostMapping("/auth/qr")
+    public ResponseEntity<ApiResponse<QqAccountView>> start(HttpServletRequest request) {
+        return response(service.start(users.requireAuthenticatedUserId(request)));
+    }
+
+    @GetMapping("/auth/qr/{sessionId}")
+    public ResponseEntity<ApiResponse<QqAccountView>> poll(
+            HttpServletRequest request, @PathVariable String sessionId) {
+        return response(service.poll(users.requireAuthenticatedUserId(request), sessionId));
+    }
+
+    @GetMapping("/account")
+    public ResponseEntity<ApiResponse<QqAccountView>> account(HttpServletRequest request) {
+        return response(service.account(users.requireAuthenticatedUserId(request)));
+    }
+
+    @PostMapping("/account/refresh")
+    public ResponseEntity<ApiResponse<QqAccountView>> refresh(HttpServletRequest request) {
+        return response(service.refresh(users.requireAuthenticatedUserId(request)));
+    }
+
+    @DeleteMapping("/account")
+    public ResponseEntity<ApiResponse<Void>> delete(HttpServletRequest request) {
+        service.delete(users.requireAuthenticatedUserId(request));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(null));
+    }
+
+    /** Personalized QQ Music daily recommendations (每日30首), requires a bound QQ account. */
+    @GetMapping("/discovery")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> discovery(HttpServletRequest request) {
+        Long userId = users.requireAuthenticatedUserId(request);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("source", "qq");
+        body.put("list", discovery.dailySongs(userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(body));
+    }
+
+    private ResponseEntity<ApiResponse<QqAccountView>> response(QqAccountView view) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(view));
+    }
+}

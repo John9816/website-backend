@@ -1,0 +1,158 @@
+package com.example.website.module.music.application;
+
+import com.example.website.common.MusicBusinessException;
+import com.example.website.common.MusicErrorCode;
+import com.example.website.module.music.api.dto.MusicSource;
+import com.example.website.module.music.api.dto.SongSearchItem;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.*;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Personalized QQ Music daily recommendations (每日30首), read with the user's bound credential.
+ * Uses the lightweight Android comm (authst=musickey) verified by qqmusic-api-enhanced.
+ */
+@Service
+public class QqDiscoveryService {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(QqDiscoveryService.class);
+    private static final String MUSICU = "https://u.y.qq.com/cgi-bin/musicu.fcg";
+    private static final String UA = "QQMusic 14090008(android 13)";
+    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+
+    private final QqCredentialStore store;
+    private final ObjectMapper mapper;
+    private final OkHttpClient http;
+
+    public QqDiscoveryService(QqCredentialStore store, ObjectMapper mapper) {
+        this.store = store;
+        this.mapper = mapper;
+        this.http = new OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS).build();
+    }
+
+    /** Returns the 30 daily songs for the bound QQ account. Throws 1003 if not bound. */
+    public List<SongSearchItem> dailySongs(Long userId) {
+        QqCredential c = store.load(userId)
+                .map(QqCredentialStore.StoredCredential::getCredential)
+                .orElseThrow(() -> new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                        "QQ 音乐账号尚未绑定，请先扫码绑定"));
+        if (c.getMusicid() == null || c.getMusickey() == null)
+            throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                    "QQ 音乐授权已失效，请重新绑定");
+
+        String mid = c.getMusicid();
+        String key = c.getMusickey();
+        String guid = c.getGuid() == null || c.getGuid().isEmpty() ? randomGuid() : c.getGuid();
+        // Numeric ids must be emitted unquoted; WeChat ids can be 19 digits.
+        String comm = "\"ct\":11,\"cv\":20090008,\"v\":20090008,\"chid\":\"10003505\","
+                + "\"qq\":" + mid + ",\"authst\":\"" + esc(key) + "\","
+                + "\"tmeAppID\":\"qqmusic\",\"guid\":\"" + esc(guid) + "\"";
+        String body = "{\"comm\":{" + comm + "},\"req_0\":{\"module\":\"music.srfDissInfo.aiDissInfo\","
+                + "\"method\":\"uniform_get_Dissinfo\",\"param\":{\"dirid\":202,\"optype\":3,"
+                + "\"tag\":1,\"userinfo\":0,\"pic_dpi\":300}}}";
+
+        Request req = new Request.Builder().url(MUSICU)
+                .header("User-Agent", UA)
+                .header("Referer", "https://y.qq.com/")
+                .post(RequestBody.create(body, JSON)).build();
+        try (Response resp = http.newCall(req).execute()) {
+            if (resp.body() == null) throw upstream("empty response");
+            JsonNode root = mapper.readTree(resp.body().string());
+            JsonNode req0 = root.path("req_0");
+            int code = req0.path("code").asInt(0);
+            if (code != 0) {
+                // 80120 = upstream considers the session invalid / not logged in.
+                throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                        "QQ 音乐授权已失效（上游 code=" + code + "），请重新绑定");
+            }
+            JsonNode data = req0.path("data");
+            JsonNode songs = data.path("songlist");
+            List<SongSearchItem> out = new ArrayList<>();
+            if (songs.isArray()) {
+                for (JsonNode row : songs) {
+                    JsonNode t = row.hasNonNull("track") ? row.get("track") : row;
+                    SongSearchItem item = mapTrack(t);
+                    if (item != null && item.getId() != null && !item.getId().isEmpty()) out.add(item);
+                }
+            }
+            if (out.isEmpty()) log.warn("QQ daily songs returned empty list for userId={}", userId);
+            return out;
+        } catch (IOException e) {
+            throw upstream(e.getMessage());
+        }
+    }
+
+    private SongSearchItem mapTrack(JsonNode t) {
+        SongSearchItem v = new SongSearchItem();
+        v.setSource(MusicSource.QQ);
+        String mid = text(t, "mid");
+        if (mid == null || mid.isEmpty()) mid = text(t, "songmid");
+        v.setId(mid);
+        String name = first(t, "title", "name", "songname");
+        if (name == null || name.isEmpty()) return null;
+        v.setName(name);
+
+        JsonNode singer = t.get("singer");
+        List<String> ids = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        if (singer != null && singer.isArray()) {
+            for (JsonNode s : singer) {
+                String n = first(s, "name", "nick");
+                if (n != null && !n.isEmpty()) names.add(n);
+                String id = first(s, "mid", "id");
+                if (id != null && !id.isEmpty()) ids.add(id);
+            }
+        }
+        v.setArtist(String.join(" / ", names));
+        v.setArtistIds(ids);
+
+        JsonNode album = t.get("album");
+        if (album != null && album.isObject()) {
+            v.setAlbum(first(album, "title", "name"));
+            String albumMid = text(album, "mid");
+            v.setAlbumId(albumMid);
+            if (albumMid != null && !albumMid.isEmpty())
+                v.setCoverUrl("https://y.gtimg.cn/music/photo_new/T002R500x500M000" + albumMid + ".jpg");
+        }
+        int interval = t.path("interval").asInt(0);
+        if (interval > 0) {
+            v.setDurationSec(interval);
+            v.setDurationMs((long) interval * 1000L);
+        }
+        v.setAvailableQualities(Collections.singletonList("128k"));
+        return v;
+    }
+
+    private static String text(JsonNode n, String key) {
+        JsonNode v = n == null ? null : n.get(key);
+        return v == null || v.isNull() ? null : v.asText("");
+    }
+
+    private static String first(JsonNode n, String... keys) {
+        for (String k : keys) {
+            String s = text(n, k);
+            if (s != null && !s.isEmpty()) return s;
+        }
+        return null;
+    }
+
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static String randomGuid() {
+        return UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private MusicBusinessException upstream(String reason) {
+        log.warn("QQ daily recommendation upstream failed: {}", reason);
+        return new MusicBusinessException(MusicErrorCode.UPSTREAM_PLAYLIST_FAILED,
+                "QQ 音乐推荐服务暂时不可用: " + (reason == null ? "unknown" : reason));
+    }
+}

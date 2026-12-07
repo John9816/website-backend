@@ -114,6 +114,9 @@ app:
     storage-dir: ${APP_UPDATE_STORAGE_DIR:/opt/website/updates}
     base-url: ${APP_UPDATE_BASE_URL:https://api.751152.xyz/updates}
   music:
+    qq:
+      # Base64 32-byte AES key. Falls back to the Qishui key so no extra setup is needed.
+      encryption-key: ${QQ_ENCRYPTION_KEY:${QISHUI_ENCRYPTION_KEY:}}
     qishui:
       encryption-key: ${QISHUI_ENCRYPTION_KEY:}
       client-key: ${QISHUI_CLIENT_KEY:}

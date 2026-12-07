@@ -334,7 +334,9 @@ public class QqAuthClient {
     private static HttpUrl trusted(String raw, String host, String path, String phase) {
         HttpUrl u = HttpUrl.parse(raw);
         if (u == null || !"https".equals(u.scheme()) || !host.equals(u.host())
-                || !path.equals(u.encodedPath()) || u.username() != null || u.password() != null)
+                || !path.equals(u.encodedPath())
+                || (u.username() != null && !u.username().isEmpty())
+                || (u.password() != null && !u.password().isEmpty()))
             throw fail(phase, "unsafe redirect: host=" + (u == null ? "?" : u.host()));
         return u;
     }
@@ -346,9 +348,11 @@ public class QqAuthClient {
      */
     private static HttpUrl trustedQq(String raw, String phase, String marker) {
         HttpUrl u = HttpUrl.parse(raw);
-        if (u == null || !"https".equals(u.scheme()) || u.username() != null || u.password() != null) {
+        if (u == null || !"https".equals(u.scheme())
+                || (u.username() != null && !u.username().isEmpty())
+                || (u.password() != null && !u.password().isEmpty())) {
             // Log a redacted prefix to diagnose rotated/malformed upstream URLs.
-            String safe = raw == null ? "null" : raw.substring(0, Math.min(220, raw.length()));
+            String safe = raw == null ? "null" : raw.substring(0, Math.min(600, raw.length()));
             log.warn("QQ auth {} rejected raw url (prefix)={}", phase, safe);
             throw fail(phase, "unsafe redirect: unparsable or non-https");
         }

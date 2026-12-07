@@ -346,8 +346,12 @@ public class QqAuthClient {
      */
     private static HttpUrl trustedQq(String raw, String phase, String marker) {
         HttpUrl u = HttpUrl.parse(raw);
-        if (u == null || !"https".equals(u.scheme()) || u.username() != null || u.password() != null)
+        if (u == null || !"https".equals(u.scheme()) || u.username() != null || u.password() != null) {
+            // Log a redacted prefix to diagnose rotated/malformed upstream URLs.
+            String safe = raw == null ? "null" : raw.substring(0, Math.min(220, raw.length()));
+            log.warn("QQ auth {} rejected raw url (prefix)={}", phase, safe);
             throw fail(phase, "unsafe redirect: unparsable or non-https");
+        }
         String host = u.host().toLowerCase(Locale.ROOT);
         boolean tencent = host.equals("qq.com") || host.endsWith(".qq.com");
         boolean pathOk = u.encodedPath() != null && u.encodedPath().contains(marker);
@@ -362,8 +366,40 @@ public class QqAuthClient {
         // ptuiCB('0','0','https://...','0','登录成功!', 0)
         Matcher m = Pattern.compile("'((?:[^'\\\\]|\\\\.)*)'").matcher(inner);
         java.util.List<String> out = new java.util.ArrayList<>();
-        while (m.find()) out.add(m.group(1).replace("\\'", "'"));
+        while (m.find()) out.add(unescapeJs(m.group(1)));
         return out.toArray(new String[0]);
+    }
+
+    /** Decode JS string escapes the same way the upstream ptuiCB payload encodes them. */
+    private static String unescapeJs(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) { b.append(c); continue; }
+            char n = s.charAt(++i);
+            switch (n) {
+                case 'n': b.append('\n'); break;
+                case 'r': b.append('\r'); break;
+                case 't': b.append('\t'); break;
+                case '\'': b.append('\''); break;
+                case '"': b.append('"'); break;
+                case '\\': b.append('\\'); break;
+                case 'x':
+                    if (i + 2 < s.length()) {
+                        try { b.append((char) Integer.parseInt(s.substring(i + 1, i + 3), 16)); i += 2; }
+                        catch (NumberFormatException e) { b.append(n); }
+                    } else b.append(n);
+                    break;
+                case 'u':
+                    if (i + 4 < s.length()) {
+                        try { b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16)); i += 4; }
+                        catch (NumberFormatException e) { b.append(n); }
+                    } else b.append(n);
+                    break;
+                default: b.append(n);
+            }
+        }
+        return b.toString();
     }
 
     /** hash33 with seed 0 for ptqrtoken, 5381 for g_tk. */

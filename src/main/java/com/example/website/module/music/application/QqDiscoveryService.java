@@ -75,15 +75,20 @@ public class QqDiscoveryService {
 
     /**
      * "猜你喜欢" personalized radio tracks (music.radioProxy.MbTrackRadioSvr/get_radio_track).
-     * Each call returns a fresh batch (~5 songs); repeated calls keep the stream moving.
-     * We call it up to 4 times and dedupe by mid, mirroring the upstream semantics used
-     * by other clients, to return a stable pool of up to 20 tracks.
+     * Each upstream call returns about five songs. This method only controls the size of one
+     * batch; the caller can keep requesting batches and dedupe across them for endless playback.
      */
     public List<SongSearchItem> guessYouLike(Long userId) {
+        return guessYouLike(userId, 4);
+    }
+
+    public List<SongSearchItem> guessYouLike(Long userId, int rounds) {
+        int batchRounds = Math.max(1, Math.min(4, rounds));
+        int batchLimit = batchRounds * 5;
         QqCredential c = credential(userId);
         Set<String> seen = new HashSet<>();
         List<SongSearchItem> out = new ArrayList<>();
-        for (int round = 0; round < 4 && out.size() < 20; round++) {
+        for (int round = 0; round < batchRounds && out.size() < batchLimit; round++) {
             String body = "{\"comm\":{" + androidComm(c) + "},\"radio\":{\"module\":\"music.radioProxy.MbTrackRadioSvr\","
                     + "\"method\":\"get_radio_track\",\"param\":{}}}";
             Request req = new Request.Builder().url(MUSICU)
@@ -112,7 +117,7 @@ public class QqDiscoveryService {
                     if (id == null || id.isEmpty() || !seen.add(id)) continue;
                     out.add(item);
                     added++;
-                    if (out.size() >= 20) break;
+                    if (out.size() >= batchLimit) break;
                 }
             }
             if (added == 0) break; // stream exhausted / upstream stopped feeding

@@ -38,25 +38,10 @@ public class QqDiscoveryService {
 
     /** Returns the 30 daily songs for the bound QQ account. Throws 1003 if not bound. */
     public List<SongSearchItem> dailySongs(Long userId) {
-        QqCredential c = store.load(userId)
-                .map(QqCredentialStore.StoredCredential::getCredential)
-                .orElseThrow(() -> new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
-                        "QQ 音乐账号尚未绑定，请先扫码绑定"));
-        if (c.getMusicid() == null || c.getMusickey() == null)
-            throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
-                    "QQ 音乐授权已失效，请重新绑定");
-
-        String mid = c.getMusicid();
-        String key = c.getMusickey();
-        String guid = c.getGuid() == null || c.getGuid().isEmpty() ? randomGuid() : c.getGuid();
-        // Numeric ids must be emitted unquoted; WeChat ids can be 19 digits.
-        String comm = "\"ct\":11,\"cv\":20090008,\"v\":20090008,\"chid\":\"10003505\","
-                + "\"qq\":" + mid + ",\"authst\":\"" + esc(key) + "\","
-                + "\"tmeAppID\":\"qqmusic\",\"guid\":\"" + esc(guid) + "\"";
-        String body = "{\"comm\":{" + comm + "},\"req_0\":{\"module\":\"music.srfDissInfo.aiDissInfo\","
+        QqCredential c = credential(userId);
+        String body = "{\"comm\":{" + androidComm(c) + "},\"req_0\":{\"module\":\"music.srfDissInfo.aiDissInfo\","
                 + "\"method\":\"uniform_get_Dissinfo\",\"param\":{\"dirid\":202,\"optype\":3,"
                 + "\"tag\":1,\"userinfo\":0,\"pic_dpi\":300}}}";
-
         Request req = new Request.Builder().url(MUSICU)
                 .header("User-Agent", UA)
                 .header("Referer", "https://y.qq.com/")
@@ -86,6 +71,76 @@ public class QqDiscoveryService {
         } catch (IOException e) {
             throw upstream(e.getMessage());
         }
+    }
+
+    /**
+     * "猜你喜欢" personalized radio tracks (music.radioProxy.MbTrackRadioSvr/get_radio_track).
+     * Each call returns a fresh batch (~5 songs); repeated calls keep the stream moving.
+     * We call it up to 4 times and dedupe by mid, mirroring the upstream semantics used
+     * by other clients, to return a stable pool of up to 20 tracks.
+     */
+    public List<SongSearchItem> guessYouLike(Long userId) {
+        QqCredential c = credential(userId);
+        Set<String> seen = new HashSet<>();
+        List<SongSearchItem> out = new ArrayList<>();
+        for (int round = 0; round < 4 && out.size() < 20; round++) {
+            String body = "{\"comm\":{" + androidComm(c) + "},\"radio\":{\"module\":\"music.radioProxy.MbTrackRadioSvr\","
+                    + "\"method\":\"get_radio_track\",\"param\":{}}}";
+            Request req = new Request.Builder().url(MUSICU)
+                    .header("User-Agent", UA)
+                    .header("Referer", "https://y.qq.com/")
+                    .post(RequestBody.create(body, JSON)).build();
+            JsonNode tracks;
+            try (Response resp = http.newCall(req).execute()) {
+                if (resp.body() == null) throw upstream("empty response");
+                JsonNode root = mapper.readTree(resp.body().string());
+                JsonNode radio = root.path("radio");
+                int code = radio.path("code").asInt(0);
+                if (code != 0) {
+                    throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                            "QQ 音乐授权已失效（上游 code=" + code + "），请重新绑定");
+                }
+                tracks = radio.path("data").path("tracks");
+            } catch (IOException e) {
+                throw upstream(e.getMessage());
+            }
+            int added = 0;
+            if (tracks.isArray()) {
+                for (JsonNode t : tracks) {
+                    SongSearchItem item = mapTrack(t);
+                    String id = item == null ? null : item.getId();
+                    if (id == null || id.isEmpty() || !seen.add(id)) continue;
+                    out.add(item);
+                    added++;
+                    if (out.size() >= 20) break;
+                }
+            }
+            if (added == 0) break; // stream exhausted / upstream stopped feeding
+        }
+        if (out.isEmpty()) log.warn("QQ guess-you-like returned empty list for userId={}", userId);
+        return out;
+    }
+
+    private QqCredential credential(Long userId) {
+        QqCredential c = store.load(userId)
+                .map(QqCredentialStore.StoredCredential::getCredential)
+                .orElseThrow(() -> new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                        "QQ 音乐账号尚未绑定，请先扫码绑定"));
+        if (c.getMusicid() == null || c.getMusickey() == null)
+            throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
+                    "QQ 音乐授权已失效，请重新绑定");
+        return c;
+    }
+
+    /** Lightweight Android comm (authst=musickey) verified by qqmusic-api-enhanced. */
+    private String androidComm(QqCredential c) {
+        String mid = c.getMusicid();
+        String key = c.getMusickey();
+        String guid = c.getGuid() == null || c.getGuid().isEmpty() ? randomGuid() : c.getGuid();
+        // Numeric ids must be emitted unquoted; WeChat ids can be 19 digits.
+        return "\"ct\":11,\"cv\":20090008,\"v\":20090008,\"chid\":\"10003505\","
+                + "\"qq\":" + mid + ",\"authst\":\"" + esc(key) + "\","
+                + "\"tmeAppID\":\"qqmusic\",\"guid\":\"" + esc(guid) + "\"";
     }
 
     /** Shared mapper so other QQ account-scoped reads can reuse the same track shape. */

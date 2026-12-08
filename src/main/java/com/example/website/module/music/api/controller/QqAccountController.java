@@ -66,14 +66,15 @@ public class QqAccountController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(body));
     }
 
-    /** QQ Music "猜你喜欢" personalized radio (up to 20 tracks), requires a bound QQ account. */
+    /** One batch of QQ Music "猜你喜欢" radio tracks; request again to continue the feed. */
     @GetMapping("/discovery/guess")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> guess(HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> guess(
+            HttpServletRequest request, @RequestParam(defaultValue = "4") int rounds) {
         Long userId = users.requireAuthenticatedUserId(request);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("source", "qq");
         body.put("kind", "guess");
-        body.put("list", discovery.guessYouLike(userId));
+        body.put("list", discovery.guessYouLike(userId, rounds));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(body));
     }
 

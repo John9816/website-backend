@@ -186,7 +186,7 @@ public class MusicPlaybackService {
                                  String sid,
                                  String key,
                                  boolean dlPrimary) {
-        if (dlPrimary && dl74520 != null && dl74520.isEnabled()) {
+        if (dlPrimary && source != MusicSource.QISHUI && dl74520 != null && dl74520.isEnabled()) {
             long dlDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(5L));
             SongMetaLookup dlMeta = new SongMetaLookup(source, sid);

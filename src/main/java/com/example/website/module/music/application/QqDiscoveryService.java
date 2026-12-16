@@ -88,42 +88,68 @@ public class QqDiscoveryService {
         QqCredential c = credential(userId);
         Set<String> seen = new HashSet<>();
         List<SongSearchItem> out = new ArrayList<>();
+        // QQ 猜你喜欢电台 id=99；无设备身份时上游回 code=1000，此时用 QQ 雷达推荐顶上（同为官方个性化推荐）。
         for (int round = 0; round < batchRounds && out.size() < batchLimit; round++) {
-            String body = "{\"comm\":{" + androidComm(c) + "},\"radio\":{\"module\":\"music.radioProxy.MbTrackRadioSvr\","
-                    + "\"method\":\"get_radio_track\",\"param\":{\"id\":99,\"num\":5,\"from\":0,\"scene\":0,\"song_ids\":[]}}}";
-            Request req = new Request.Builder().url(MUSICU)
-                    .header("User-Agent", UA)
-                    .header("Referer", "https://y.qq.com/")
-                    .post(RequestBody.create(body, JSON)).build();
-            JsonNode tracks;
-            try (Response resp = http.newCall(req).execute()) {
-                if (resp.body() == null) throw upstream("empty response");
-                JsonNode root = mapper.readTree(resp.body().string());
-                JsonNode radio = root.path("radio");
-                int code = radio.path("code").asInt(0);
-                if (code != 0) {
-                    throw new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN,
-                            "QQ 音乐授权已失效（上游 code=" + code + "），请重新绑定");
-                }
-                tracks = radio.path("data").path("tracks");
-            } catch (IOException e) {
-                throw upstream(e.getMessage());
-            }
+            JsonNode tracks = radioTracks(c);
+            if (tracks == null || !tracks.isArray() || tracks.isEmpty()) break;
             int added = 0;
-            if (tracks.isArray()) {
-                for (JsonNode t : tracks) {
-                    SongSearchItem item = mapTrack(t);
-                    String id = item == null ? null : item.getId();
-                    if (id == null || id.isEmpty() || !seen.add(id)) continue;
-                    out.add(item);
-                    added++;
-                    if (out.size() >= batchLimit) break;
-                }
+            for (JsonNode t : tracks) {
+                SongSearchItem item = mapTrack(t);
+                String id = item == null ? null : item.getId();
+                if (id == null || id.isEmpty() || !seen.add(id)) continue;
+                out.add(item);
+                added++;
+                if (out.size() >= batchLimit) break;
             }
-            if (added == 0) break; // stream exhausted / upstream stopped feeding
+            if (added == 0) break;
+        }
+        for (int page = 1; out.size() < batchLimit && page <= batchRounds; page++) {
+            JsonNode songs = radarSongs(c, page);
+            if (songs == null || !songs.isArray() || songs.isEmpty()) break;
+            for (JsonNode t : songs) {
+                JsonNode track = t.hasNonNull("track") ? t.get("track") : t;
+                SongSearchItem item = mapTrack(track);
+                String id = item == null ? null : item.getId();
+                if (id == null || id.isEmpty() || !seen.add(id)) continue;
+                out.add(item);
+                if (out.size() >= batchLimit) break;
+            }
         }
         if (out.isEmpty()) log.warn("QQ guess-you-like returned empty list for userId={}", userId);
         return out;
+    }
+
+    private JsonNode radioTracks(QqCredential c) {
+        String body = "{\"comm\":{" + androidComm(c) + "},\"radio\":{\"module\":\"music.radioProxy.MbTrackRadioSvr\","
+                + "\"method\":\"get_radio_track\",\"param\":{\"id\":99,\"firstplay\":1,\"num\":15}}}";
+        JsonNode radio = postMusicu(body).path("radio");
+        if (radio.path("code").asInt(0) != 0) return null;
+        return radio.path("data").path("tracks");
+    }
+
+    private JsonNode radarSongs(QqCredential c, int page) {
+        String body = "{\"comm\":{" + androidComm(c) + "},\"radar\":{\"module\":\"music.recommend.TrackRelationServer\","
+                + "\"method\":\"GetRadarSong\",\"param\":{\"Page\":" + page + ",\"ReqType\":0,\"FavSongs\":[],\"EntranceSongs\":[]}}}";
+        JsonNode radar = postMusicu(body).path("radar");
+        if (radar.path("code").asInt(0) != 0) return null;
+        JsonNode data = radar.path("data");
+        JsonNode songs = data.path("songs");
+        if (!songs.isArray()) songs = data.path("songlist");
+        if (!songs.isArray()) songs = data.path("tracks");
+        return songs;
+    }
+
+    private JsonNode postMusicu(String body) {
+        Request req = new Request.Builder().url(MUSICU)
+                .header("User-Agent", UA)
+                .header("Referer", "https://y.qq.com/")
+                .post(RequestBody.create(body, JSON)).build();
+        try (Response resp = http.newCall(req).execute()) {
+            if (resp.body() == null) throw upstream("empty response");
+            return mapper.readTree(resp.body().string());
+        } catch (IOException e) {
+            throw upstream(e.getMessage());
+        }
     }
 
     private QqCredential credential(Long userId) {

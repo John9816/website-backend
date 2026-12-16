@@ -14,6 +14,7 @@ import com.example.website.module.settings.application.SysConfigService;
 import com.example.website.module.content.application.WechatOfficialAccountClient;
 import com.example.website.module.content.application.WebSearchService;
 import com.example.website.module.music.application.TuneFreeAuthService;
+import com.example.website.module.music.application.MusicPlaybackService;
 import com.example.website.module.reading.application.ImportedBookSourceReader;
 import com.example.website.module.reading.domain.UserBookSource;
 import com.example.website.module.reading.infrastructure.persistence.UserBookSourceRepository;
@@ -216,6 +217,9 @@ public class DataInitializer implements CommandLineRunner {
 
     private List<SeedEntry> collectSeedEntries() {
         List<SeedEntry> all = new ArrayList<>();
+        all.add(new SeedEntry(MusicPlaybackService.CFG_RESOLVER_PRIMARY,
+                MusicPlaybackService.DEFAULT_RESOLVER_PRIMARY,
+                "音乐主解析源：default（现有解析优先，DL 备选）或 dl74520（DL 优先，现有解析备选）。"));
         all.add(new SeedEntry(ImageService.CFG_BASE_URL,
                 "https://wisart.kuaileshifu.com/v1/images/generations",
                 "Upstream image generation API endpoint."));

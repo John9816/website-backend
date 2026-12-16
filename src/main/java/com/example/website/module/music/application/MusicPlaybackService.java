@@ -42,6 +42,8 @@ public class MusicPlaybackService {
     private static final long DEFAULT_HEDGE_DELAY_MILLIS = 600L;
     private static final long NETEASE_HEDGE_DELAY_MILLIS = 400L;
     public static final String CFG_PLAY_RESOLVER_ORDER = "music.play.resolverOrder";
+    public static final String CFG_RESOLVER_PRIMARY = "music.resolver.primary";
+    public static final String DEFAULT_RESOLVER_PRIMARY = "default";
     public static final String CFG_CROSS_SOURCE_ORDER = "music.play.crossSourceOrder";
     public static final String DEFAULT_PLAY_RESOLVER_ORDER = "primary,qq_text,cross_source";
     public static final String DEFAULT_CROSS_SOURCE_ORDER = "netease,qq,kuwo";
@@ -118,7 +120,10 @@ public class MusicPlaybackService {
         MusicSource source = MusicSource.of(rawSource);
         PlaybackQualityRequest quality = PlaybackQualityRequest.parse(source, rawQuality);
         String sid = requireId(id);
-        String key = "music:play:" + source.getValue() + ":" + sid + ":" + quality.getCacheValue();
+        boolean dlPrimary = "dl74520".equalsIgnoreCase(
+                configuredValue(CFG_RESOLVER_PRIMARY, DEFAULT_RESOLVER_PRIMARY));
+        String key = "music:play:" + source.getValue() + ":" + sid + ":" + quality.getCacheValue()
+                + (dlPrimary ? ":dl74520" : "");
 
         long requestBudgetSec = PLAY_REQUEST_BUDGET_SEC
                 + (dl74520 != null && dl74520.isEnabled() ? 5L : 0L);
@@ -144,7 +149,7 @@ public class MusicPlaybackService {
                                 return response;
                             }
                             try (MusicLoadGuard.Lease lease = playLoad.acquire(source)) {
-                                return resolvePlay(source, quality, sid, key);
+                                return resolvePlay(source, quality, sid, key, dlPrimary);
                             }
                         },
                         MusicRequestBudget.remainingNanos(), TimeUnit.NANOSECONDS);
@@ -179,7 +184,23 @@ public class MusicPlaybackService {
     private PlayInfo resolvePlay(MusicSource source,
                                  PlaybackQualityRequest quality,
                                  String sid,
-                                 String key) {
+                                 String key,
+                                 boolean dlPrimary) {
+        if (dlPrimary && dl74520 != null && dl74520.isEnabled()) {
+            long dlDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(5L));
+            SongMetaLookup dlMeta = new SongMetaLookup(source, sid);
+            try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(dlDeadlineNanos)) {
+                if (source != MusicSource.QISHUI) dlMeta.start(dlDeadlineNanos);
+                PlayInfo info = tryDl74520Fallback(source, sid, quality, dlMeta);
+                if (info != null) {
+                    cachePlayInfo(key, info);
+                    return info;
+                }
+            } finally {
+                dlMeta.cancel();
+            }
+        }
         List<PlayResolver> resolvers = applicableResolvers(source, resolvePlayResolverOrder());
         if (resolvers.isEmpty()) {
             throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
@@ -270,7 +291,7 @@ public class MusicPlaybackService {
         }
 
         try {
-            PlayInfo lastFallback = tryDl74520Fallback(source, sid, quality, meta);
+            PlayInfo lastFallback = dlPrimary ? null : tryDl74520Fallback(source, sid, quality, meta);
             if (lastFallback != null) {
                 cachePlayInfo(key, lastFallback);
                 return lastFallback;

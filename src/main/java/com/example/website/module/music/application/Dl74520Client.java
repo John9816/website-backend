@@ -18,7 +18,7 @@ import java.text.Normalizer;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/** Optional OpenSubsonic resolver, used only after the existing sources fail. */
+/** Optional OpenSubsonic resolver; priority is configured by music.resolver.primary. */
 @Component
 public class Dl74520Client {
     private static final String BASE_URL = "https://dl.74520.xyz/rest/";

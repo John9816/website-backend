@@ -75,7 +75,7 @@ public class TuneFreeV1PlayClient {
         }
         if (r.authFailure) {
             log.info("TuneFree v1 parse rejected token, refreshing once. reason={}", r.reason);
-            auth.invalidate();
+            auth.invalidate(token);
             token = auth.getToken();
             r = call(source, id, quality, token);
             if (r.ok) {
@@ -135,13 +135,13 @@ public class TuneFreeV1PlayClient {
             if (status < 200 || status >= 300) {
                 String code = root == null ? "" : root.path("error").path("code").asText("");
                 boolean contentUnavailable = isContentUnavailable(code);
-                boolean auth = hasAuthHint(code) || hasAuthHint(raw);
+                boolean auth = !contentUnavailable && hasAuthHint(code);
                 return ParseResult.fail("http " + status + ": " + truncate(raw), auth, contentUnavailable);
             }
             if (root == null || !root.path("success").asBoolean(false)) {
                 String code = root == null ? "?" : root.path("error").path("code").asText("?");
-                boolean auth = hasAuthHint(code);
                 boolean contentUnavailable = isContentUnavailable(code);
+                boolean auth = !contentUnavailable && hasAuthHint(code);
                 return ParseResult.fail("rejected: " + code, auth, contentUnavailable);
             }
             JsonNode data = root.path("data");
@@ -182,7 +182,7 @@ public class TuneFreeV1PlayClient {
         try {
             OffsetDateTime t = OffsetDateTime.parse(iso);
             long sec = java.time.Duration.between(OffsetDateTime.now(), t).getSeconds();
-            return sec > 0 && sec <= Integer.MAX_VALUE ? (int) sec : null;
+            return sec <= 0 ? 0 : sec <= Integer.MAX_VALUE ? (int) sec : null;
         } catch (DateTimeParseException e) {
             return null;
         }

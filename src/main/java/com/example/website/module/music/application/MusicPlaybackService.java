@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 public class MusicPlaybackService {
-    private static final long PLAY_TTL_SEC = 1200L;
+    private static final long PLAY_TTL_SEC = 1800L;
     private static final long PLAY_EXPIRY_SAFETY_SEC = 30L;
     private static final long PLAY_REQUEST_BUDGET_SEC = 8L;
     private static final long DEFAULT_HEDGE_DELAY_MILLIS = 600L;
@@ -72,6 +72,8 @@ public class MusicPlaybackService {
     /** Optional v1 unified parse gateway; when absent (e.g. tests) legacy resolvers are used. */
     @Autowired(required = false)
     private TuneFreeV1PlayClient v1Play;
+    @Autowired(required = false)
+    private Dl74520Client dl74520;
     private final PlayUrlVerifier playUrlVerifier;
     private final Executor musicResolverExecutor;
     private final long hedgeDelayMillis;
@@ -118,13 +120,15 @@ public class MusicPlaybackService {
         String sid = requireId(id);
         String key = "music:play:" + source.getValue() + ":" + sid + ":" + quality.getCacheValue();
 
-        try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(PLAY_REQUEST_BUDGET_SEC, TimeUnit.SECONDS)) {
+        long requestBudgetSec = PLAY_REQUEST_BUDGET_SEC
+                + (dl74520 != null && dl74520.isEnabled() ? 5L : 0L);
+        try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(requestBudgetSec, TimeUnit.SECONDS)) {
             PlayInfo cached = cache.get(key, PlayInfo.class);
             if (cached != null && acceptCachedPlayInfo(key, source, sid, cached)) {
                 PlayInfo response = copyWithFromCache(cached);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
-                enrichMetadataFromCatalog(response, source, sid);
+                if (source == MusicSource.QISHUI) enrichMetadataFromCatalog(response, source, sid);
                 proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 logPlayResolution(source, quality, "cache", startedNanos, true, null);
                 return response;
@@ -149,7 +153,9 @@ public class MusicPlaybackService {
                 PlayInfo response = copyPlayInfo(resolved);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
-                enrichMetadataFromCatalog(response, source, sid);
+                if (source == MusicSource.QISHUI) {
+                    enrichMetadataFromCatalog(response, source, sid);
+                }
                 proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
                 boolean cacheHit = Boolean.TRUE.equals(response.getFromCache());
                 logPlayResolution(source, quality, cacheHit ? "cache" : "upstream", startedNanos, cacheHit, null);
@@ -180,8 +186,10 @@ public class MusicPlaybackService {
                     "no playback resolver configured for " + source.getValue());
         }
 
-        long deadlineNanos = MusicRequestBudget.deadlineNanos();
+        long deadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
+                System.nanoTime() + TimeUnit.SECONDS.toNanos(PLAY_REQUEST_BUDGET_SEC));
         SongMetaLookup meta = new SongMetaLookup(source, sid);
+        if (source != MusicSource.QISHUI) meta.start(deadlineNanos);
         // Qishui's sole resolver signs a local stream ticket. Remote-source saturation
         // must not queue or reject that work; keep the same budget and resolver handling.
         Executor executor = source == MusicSource.QISHUI ? Runnable::run : musicResolverExecutor;
@@ -191,11 +199,12 @@ public class MusicPlaybackService {
         int nextResolver = 0;
         long resolverHedgeDelayMillis = hedgeDelayMillisFor(source);
 
-        submitResolver(completions, active, resolvers.get(nextResolver++), source, quality, sid, meta,
-                deadlineNanos);
         long nextHedgeNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(resolverHedgeDelayMillis);
 
-        try {
+        MusicBusinessException terminalError = null;
+        try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(deadlineNanos)) {
+            submitResolver(completions, active, resolvers.get(nextResolver++), source, quality, sid, meta,
+                    deadlineNanos);
             while (!active.isEmpty() || nextResolver < resolvers.size()) {
                 MusicRequestBudget.ensureRemaining();
                 if (active.isEmpty()) {
@@ -238,10 +247,11 @@ public class MusicPlaybackService {
                     PlayInfo info = completed.get();
                     if (info == null) continue;
                     info.setRequestedQuality(quality.getRequestedValue());
+                    if (metaMissing(info)) fillMissingMetadata(info, meta.getIfReady());
                     cachePlayInfo(key, info);
                     log.debug("Music play resolver winner source={} resolver={}", source.getValue(), resolver.value);
                     return info;
-                } catch (CancellationException ignored) {
+                } catch (CancellationException cancelled) {
                     // A cancelled loser cannot become the selected result.
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -252,9 +262,23 @@ public class MusicPlaybackService {
                     if (resolver != null) errors.put(resolver, error);
                 }
             }
+        } catch (MusicBusinessException ex) {
+            terminalError = ex;
         } finally {
             cancelAll(active);
+            meta.cancel();
         }
+
+        try {
+            PlayInfo lastFallback = tryDl74520Fallback(source, sid, quality, meta);
+            if (lastFallback != null) {
+                cachePlayInfo(key, lastFallback);
+                return lastFallback;
+            }
+        } finally {
+            meta.cancel();
+        }
+        if (terminalError != null) throw terminalError;
 
         for (PlayResolver resolver : resolvers) {
             MusicBusinessException error = errors.get(resolver);
@@ -269,6 +293,23 @@ public class MusicPlaybackService {
             return Math.min(hedgeDelayMillis, NETEASE_HEDGE_DELAY_MILLIS);
         }
         return hedgeDelayMillis;
+    }
+
+    private PlayInfo tryDl74520Fallback(MusicSource source, String sid,
+                                       PlaybackQualityRequest quality, SongMetaLookup meta) {
+        if (dl74520 == null || !dl74520.isEnabled()) return null;
+        try {
+            SongSearchItem metadata = source == MusicSource.QISHUI
+                    ? fetchSongInfoOn(source, sid) : meta.get();
+            PlayInfo info = dl74520.resolve(source, sid, metadata);
+            if (info != null) {
+                info.setRequestedQuality(quality.getRequestedValue());
+                fillMissingMetadata(info, metadata);
+            }
+            return info;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     private void submitResolver(ExecutorCompletionService<PlayInfo> completions,
@@ -364,7 +405,7 @@ public class MusicPlaybackService {
     private void cachePlayInfo(String key, PlayInfo info) {
         long ttlSeconds = PLAY_TTL_SEC;
         Integer upstreamExpiry = info == null ? null : info.getExpireSec();
-        if (upstreamExpiry != null && upstreamExpiry > 0) {
+        if (upstreamExpiry != null) {
             long safeTtl = upstreamExpiry.longValue() - PLAY_EXPIRY_SAFETY_SEC;
             if (safeTtl <= 0L) {
                 log.debug("Skipping play URL cache because upstream expiry is too close: expireSec={}", upstreamExpiry);
@@ -407,20 +448,49 @@ public class MusicPlaybackService {
     private final class SongMetaLookup {
         private final MusicSource source;
         private final String id;
-        private boolean loaded;
-        private SongSearchItem value;
+        private Future<SongSearchItem> future;
+        private MusicRequestBudget.CallGroup calls;
 
         private SongMetaLookup(MusicSource source, String id) {
             this.source = source;
             this.id = id;
         }
 
-        private synchronized SongSearchItem get() {
-            if (!loaded) {
-                value = fetchSongInfoOn(source, id);
-                loaded = true;
+        private void start(long deadlineNanos) {
+            calls = new MusicRequestBudget.CallGroup();
+            try {
+                java.util.concurrent.FutureTask<SongSearchItem> task = new java.util.concurrent.FutureTask<>(() -> {
+                    try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(deadlineNanos, calls)) {
+                        return fetchSongInfoOn(source, id);
+                    }
+                });
+                future = task;
+                musicResolverExecutor.execute(task);
+            } catch (RejectedExecutionException ex) {
+                future = null;
+                calls.cancel();
             }
-            return value;
+        }
+
+        private SongSearchItem getIfReady() {
+            return future != null && future.isDone() ? get() : null;
+        }
+
+        private SongSearchItem get() {
+            if (future == null) return null;
+            try {
+                return future.get(MusicRequestBudget.remainingNanos(), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (ExecutionException | CancellationException | java.util.concurrent.TimeoutException ex) {
+                return null; // Metadata is optional; playback and fallback retain their own errors.
+            }
+        }
+
+        private void cancel() {
+            if (calls != null) calls.cancel();
+            if (future != null) future.cancel(true);
         }
     }
 
@@ -464,13 +534,8 @@ public class MusicPlaybackService {
     }
 
     private boolean acceptCachedPlayInfo(String key, MusicSource requestedSource, String requestedId, PlayInfo cached) {
-        if (cached == null) return false;
-        if (!shouldVerifyRemotePlayUrl(cached)) return true;
-        if (playUrlVerifier.isPlayable(cached.getPlayUrl())) return true;
-        cache.invalidate(key);
-        log.info("Discarding cached play URL after failed probe: {}/{}",
-                requestedSource.getValue(), requestedId);
-        return false;
+        // Cache TTL already respects upstream expiry; do not probe on the request path.
+        return cached != null && !isEmpty(cached.getPlayUrl());
     }
 
     /**
@@ -609,12 +674,12 @@ public class MusicPlaybackService {
             throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
                     "no playable url for " + requestedSource.getValue() + ":" + requestedId);
         }
-        if (!shouldVerifyRemotePlayUrl(info)) return info;
-        if (playUrlVerifier.isPlayable(info.getPlayUrl())) return info;
-        log.info("Play URL probe failed for stage={} song={}/{}",
-                stage, requestedSource.getValue(), requestedId);
-        throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
-                "validated unplayable url for " + requestedSource.getValue() + ":" + requestedId);
+        if (isEmpty(info.getPlayUrl())) {
+            throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
+                    "empty play url for " + requestedSource.getValue() + ":" + requestedId);
+        }
+        // Let the frontend retry failed playback; CDN probes add a round trip to every parse.
+        return info;
     }
 
     private PlayInfo verifyPlayableOrNull(MusicSource requestedSource,

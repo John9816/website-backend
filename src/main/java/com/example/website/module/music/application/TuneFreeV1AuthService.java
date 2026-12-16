@@ -53,7 +53,6 @@ public class TuneFreeV1AuthService {
     private volatile String accessToken;
     private volatile String refreshToken;
     private volatile long expiresAtMillis;
-    private volatile long deviceIdSeed = System.currentTimeMillis();
 
     public TuneFreeV1AuthService(
             SysConfigService configService,
@@ -101,6 +100,14 @@ public class TuneFreeV1AuthService {
         expiresAtMillis = 0L;
     }
 
+    /** A late rejection must not evict a token another request already refreshed. */
+    public synchronized void invalidate(String rejectedToken) {
+        if (!staticToken.isEmpty() || !java.util.Objects.equals(accessToken, rejectedToken)) return;
+        accessToken = null;
+        expiresAtMillis = 0L;
+        // Keep the refresh token: getToken() refreshes first and only logs in if needed.
+    }
+
     private boolean tryRefresh() {
         try {
             JsonNode data = post(REFRESH_URL,
@@ -141,10 +148,10 @@ public class TuneFreeV1AuthService {
         String rt = data.path("refreshToken").asText("");
         long expiresIn = data.path("accessTokenExpiresIn").asLong(900L);
         if (expiresIn <= 0) expiresIn = 900L;
-        this.accessToken = at;
         if (!rt.isEmpty()) this.refreshToken = rt;
         this.expiresAtMillis = System.currentTimeMillis()
-                + Math.max(30L, expiresIn - REFRESH_SKEW_SEC) * 1000L;
+                + Math.max(1L, expiresIn - Math.min(REFRESH_SKEW_SEC, expiresIn / 10L)) * 1000L;
+        this.accessToken = at; // Publish only after expiry and refresh state are ready.
         return true;
     }
 

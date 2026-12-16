@@ -22,16 +22,18 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class Dl74520Client {
     private static final String BASE_URL = "https://dl.74520.xyz/rest/";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 13) Symfonium/1.0";
+    public static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 13) Symfonium/1.0";
     private final OkHttpClient client;
     private final ObjectMapper mapper;
+    private final Dl74520StreamTicket tickets;
     private final String token;
     private final String user;
 
     public Dl74520Client(@Qualifier(OkHttpConfig.CLIENT_MUSIC_THIRD_PARTY) OkHttpClient client,
-                         ObjectMapper mapper) {
+                         ObjectMapper mapper, Dl74520StreamTicket tickets) {
         this.client = client;
         this.mapper = mapper;
+        this.tickets = tickets;
         this.token = System.getenv("DL74520_TOKEN");
         String configuredUser = System.getenv("DL74520_USER");
         this.user = configuredUser == null || configuredUser.trim().isEmpty()
@@ -75,7 +77,15 @@ public class Dl74520Client {
                         bestScore = score;
                     }
                 }
-                if (best == null) return null;
+                if (best == null || similarity(metadata.getName(), best.path("title").asText()) < 0.8) {
+                    return null;
+                }
+                double requestedDuration = metadata.getDurationMs() != null && metadata.getDurationMs() > 0
+                        ? metadata.getDurationMs() / 1000.0
+                        : metadata.getDurationSec() == null ? 0 : metadata.getDurationSec();
+                double matchedDuration = best.path("duration").asDouble(0);
+                if (requestedDuration > 0 && matchedDuration > 0
+                        && Math.abs(requestedDuration - matchedDuration) > 5) return null;
                 PlayInfo info = new PlayInfo();
                 info.setSource(source);
                 info.setId(requestedId);
@@ -85,20 +95,37 @@ public class Dl74520Client {
                 if (best.path("duration").canConvertToInt()) {
                     info.setDurationSec(best.path("duration").asInt());
                 }
-                HttpUrl.Builder stream = endpoint("stream.view")
-                        .addQueryParameter("id", best.path("id").asText());
-                String q = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
-                if (q.contains("128")) stream.addQueryParameter("maxBitRate", "128");
-                else if (q.contains("320")) stream.addQueryParameter("maxBitRate", "320");
-                else if (q.contains("flac") || q.contains("lossless") || q.contains("sq")) {
-                    stream.addQueryParameter("format", "flac");
-                }
-                info.setPlayUrl(stream.build().toString());
+                String streamQuality = normalizeStreamQuality(quality);
+                info.setPlayUrl("/api/public/music/dl/stream?ticket="
+                        + tickets.issue(best.path("id").asText(), streamQuality));
+                info.setExpireSec(1200);
                 return info;
             }
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    /** Only the server-side stream controller uses this credential-bearing URL. */
+    public HttpUrl streamUrl(String songId, String quality) {
+        if (!isEnabled()) throw new IllegalStateException("dl74520 is disabled");
+        HttpUrl.Builder stream = endpoint("stream.view").addQueryParameter("id", songId);
+        if ("128".equals(quality) || "320".equals(quality)) {
+            stream.addQueryParameter("maxBitRate", quality);
+        } else if ("flac".equals(quality)) {
+            stream.addQueryParameter("format", "flac");
+        } else if (!"original".equals(quality)) {
+            throw new IllegalArgumentException("invalid dl stream quality");
+        }
+        return stream.build();
+    }
+
+    private static String normalizeStreamQuality(String quality) {
+        String q = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
+        if (q.contains("128")) return "128";
+        if (q.contains("320")) return "320";
+        if (q.contains("flac") || q.contains("lossless") || q.contains("sq")) return "flac";
+        return "original";
     }
 
     private HttpUrl.Builder endpoint(String name) {

@@ -19,6 +19,7 @@ public class OkHttpConfig {
     public static final String CLIENT_MUSIC = "musicHttpClient";
     public static final String CLIENT_MUSIC_THIRD_PARTY = "musicThirdPartyHttpClient";
     public static final String EXECUTOR_MUSIC_RESOLVER = "musicResolverExecutor";
+    public static final String CLIENT_MUSIC_STREAM = "musicStreamHttpClient";
     public static final String CLIENT_QUICK = "quickHttpClient";
     public static final String CLIENT_BOOKS = "booksHttpClient";
 
@@ -95,6 +96,17 @@ public class OkHttpConfig {
                 .dispatcher(dispatcher)
                 .addInterceptor(upstreamMetricsInterceptor)
                 .retryOnConnectionFailure(false)
+                .build();
+    }
+
+    @Bean(name = CLIENT_MUSIC_STREAM)
+    public OkHttpClient musicStreamHttpClient(OkHttpClient okHttpClient) {
+        return okHttpClient.newBuilder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .callTimeout(0, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(false)
                 .build();
     }
 

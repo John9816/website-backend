@@ -46,12 +46,17 @@ public class QishuiStreamTicket {
     public QishuiStreamTicket(
             @Value("${app.jwt.secret}") String jwtSecret,
             @Value("${app.music.qishui.ticket-salt:}") String ticketSalt) {
+        this(jwtSecret, ticketSalt, DOMAIN);
+    }
+
+    /** Reuse the ticket format with a separate signing domain for another provider. */
+    QishuiStreamTicket(String jwtSecret, String ticketSalt, byte[] domain) {
         String secret = (jwtSecret == null || jwtSecret.isEmpty()) ? "" : jwtSecret;
         boolean weakSecret = secret.isEmpty() || DEFAULT_JWT_SECRET.equals(secret);
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             sha.update(secret.getBytes(StandardCharsets.UTF_8));
-            sha.update(DOMAIN);
+            sha.update(domain);
             if (ticketSalt != null && !ticketSalt.isEmpty()) {
                 sha.update(ticketSalt.getBytes(StandardCharsets.UTF_8));
             } else if (weakSecret) {

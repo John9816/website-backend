@@ -42,7 +42,7 @@ public class Dl74520Client {
         return token != null && !token.trim().isEmpty();
     }
 
-    public PlayInfo resolve(MusicSource source, String requestedId, SongSearchItem metadata) {
+    public PlayInfo resolve(MusicSource source, String requestedId, SongSearchItem metadata, String quality) {
         if (!isEnabled() || metadata == null || normalize(metadata.getName()).isEmpty()) return null;
         try {
             String keyword = metadata.getName().trim();
@@ -85,8 +85,15 @@ public class Dl74520Client {
                 if (best.path("duration").canConvertToInt()) {
                     info.setDurationSec(best.path("duration").asInt());
                 }
-                info.setPlayUrl(endpoint("stream.view")
-                        .addQueryParameter("id", best.path("id").asText()).build().toString());
+                HttpUrl.Builder stream = endpoint("stream.view")
+                        .addQueryParameter("id", best.path("id").asText());
+                String q = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
+                if (q.contains("128")) stream.addQueryParameter("maxBitRate", "128");
+                else if (q.contains("320")) stream.addQueryParameter("maxBitRate", "320");
+                else if (q.contains("flac") || q.contains("lossless") || q.contains("sq")) {
+                    stream.addQueryParameter("format", "flac");
+                }
+                info.setPlayUrl(stream.build().toString());
                 return info;
             }
         } catch (Exception ignored) {

@@ -322,7 +322,7 @@ public class MusicPlaybackService {
         try {
             SongSearchItem metadata = source == MusicSource.QISHUI
                     ? fetchSongInfoOn(source, sid) : meta.get();
-            PlayInfo info = dl74520.resolve(source, sid, metadata);
+            PlayInfo info = dl74520.resolve(source, sid, metadata, quality.getRequestedValue());
             if (info != null) {
                 info.setRequestedQuality(quality.getRequestedValue());
                 fillMissingMetadata(info, metadata);

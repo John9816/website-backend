@@ -90,7 +90,7 @@ public class QqDiscoveryService {
         List<SongSearchItem> out = new ArrayList<>();
         for (int round = 0; round < batchRounds && out.size() < batchLimit; round++) {
             String body = "{\"comm\":{" + androidComm(c) + "},\"radio\":{\"module\":\"music.radioProxy.MbTrackRadioSvr\","
-                    + "\"method\":\"get_radio_track\",\"param\":{}}}";
+                    + "\"method\":\"get_radio_track\",\"param\":{\"id\":99,\"num\":5,\"from\":0,\"scene\":0,\"song_ids\":[]}}}";
             Request req = new Request.Builder().url(MUSICU)
                     .header("User-Agent", UA)
                     .header("Referer", "https://y.qq.com/")

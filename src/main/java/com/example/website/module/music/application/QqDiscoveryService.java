@@ -107,7 +107,7 @@ public class QqDiscoveryService {
             JsonNode songs = radarSongs(c, page);
             if (songs == null || !songs.isArray() || songs.isEmpty()) break;
             for (JsonNode t : songs) {
-                JsonNode track = t.hasNonNull("track") ? t.get("track") : t;
+                JsonNode track = t.hasNonNull("Track") ? t.get("Track") : (t.hasNonNull("track") ? t.get("track") : t);
                 SongSearchItem item = mapTrack(track);
                 String id = item == null ? null : item.getId();
                 if (id == null || id.isEmpty() || !seen.add(id)) continue;
@@ -133,7 +133,8 @@ public class QqDiscoveryService {
         JsonNode radar = postMusicu(body).path("radar");
         if (radar.path("code").asInt(0) != 0) return null;
         JsonNode data = radar.path("data");
-        JsonNode songs = data.path("songs");
+        JsonNode songs = data.path("VecSongs");
+        if (!songs.isArray()) songs = data.path("songs");
         if (!songs.isArray()) songs = data.path("songlist");
         if (!songs.isArray()) songs = data.path("tracks");
         return songs;

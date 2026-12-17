@@ -99,6 +99,7 @@ public class Dl74520Client {
                 info.setPlayUrl("/api/public/music/dl/stream?ticket="
                         + tickets.issue(best.path("id").asText(), streamQuality));
                 info.setExpireSec(1200);
+                info.setActualQuality(quality);
                 return info;
             }
         } catch (Exception ignored) {

@@ -40,8 +40,8 @@ public class TuneFreeV1AuthService {
 
     private static final String LOGIN_URL = "https://tunefree.sayqz.com/v1/auth/login";
     private static final String REFRESH_URL = "https://tunefree.sayqz.com/v1/auth/refresh";
-    private static final String DEVICE_NAME = "TUNEFREENEXT_BFF_001";
-    private static final String PLATFORM = "windows";
+    private static final String DEVICE_NAME = "iPhone 15 Pro";
+    private static final String PLATFORM = "ios";
     private static final long REFRESH_SKEW_SEC = 60L;
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
@@ -129,7 +129,7 @@ public class TuneFreeV1AuthService {
         JsonNode body = mapper.createObjectNode()
                 .put("email", account)
                 .put("password", password)
-                .put("deviceId", UUID.randomUUID().toString())
+                .put("deviceId", stableDeviceId())
                 .put("platform", PLATFORM)
                 .put("deviceName", DEVICE_NAME);
         JsonNode data = post(LOGIN_URL, body, null);
@@ -139,6 +139,15 @@ public class TuneFreeV1AuthService {
         }
         log.info("TuneFree v1 login succeeded (accessTokenLen={})",
                 accessToken == null ? 0 : accessToken.length());
+    }
+
+    private String stableDeviceId() {
+        String id = configService.getValue("music.tunefree.deviceId").orElse(null);
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+            configService.upsertByKey("music.tunefree.deviceId", id, "TuneFree stable device id");
+        }
+        return id;
     }
 
     private boolean adopt(JsonNode data) {

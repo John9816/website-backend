@@ -12,6 +12,7 @@ import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.PlaylistDetailView;
 import com.example.website.module.music.api.dto.PlaylistItem;
 import com.example.website.module.music.api.dto.PlaylistListView;
+import com.example.website.module.music.api.dto.RecognizeResultView;
 import com.example.website.module.music.api.dto.SearchCollectionItem;
 import com.example.website.module.music.api.dto.SongSearchItem;
 import com.example.website.module.music.api.dto.ToplistDetailView;
@@ -200,6 +201,152 @@ public class NeteaseMusicClient {
             v.setDurationSec((int) (((Number) duration).longValue() / 1000));
         }
         return (v.getName() == null || v.getName().isEmpty()) ? null : v;
+    }
+
+    /**
+     * Similar songs ({@code /v1/discovery/simiSong}). There is no plain
+     * {@code /api/*} GET for this in the web client — it is a weapi POST with
+     * {@code {songid, offset, limit}} — so the same payload is sent through
+     * the encrypted client protocols (see {@link NeteaseCrypto}), with a plain
+     * API GET as last resort. Returns an empty list (never throws) on any
+     * upstream failure.
+     */
+    public List<SongSearchItem> fetchSimilarSongs(String id, int limit) {
+        int safeLimit = Math.max(1, Math.min(50, limit));
+        try {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("songid", id);
+            payload.put("offset", 0);
+            payload.put("limit", safeLimit);
+            Map<String, Object> json = encryptedPost("/v1/discovery/simiSong", payload);
+            List<SongSearchItem> songs = parseSimilarSongs(json, id, safeLimit);
+            if (!songs.isEmpty()) return songs;
+        } catch (Exception e) {
+            log.warn("Netease similar songs failed for {}: {}", id, e.getMessage());
+        }
+        try {
+            HttpUrl url = HttpUrl.parse("https://music.163.com/api/v1/discovery/simiSong").newBuilder()
+                    .addQueryParameter("songid", id)
+                    .addQueryParameter("offset", "0")
+                    .addQueryParameter("limit", String.valueOf(safeLimit))
+                    .build();
+            Map<String, Object> json = callJson(officialGet(url), MusicErrorCode.UPSTREAM_SEARCH_FAILED);
+            return parseSimilarSongs(json, id, safeLimit);
+        } catch (Exception e) {
+            log.warn("Netease similar songs plain fallback failed for {}: {}", id, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<SongSearchItem> parseSimilarSongs(Map<String, Object> json, String seedId, int limit) {
+        Object songs = json == null ? null : json.get("songs");
+        if (!(songs instanceof List)) return Collections.emptyList();
+        List<SongSearchItem> out = new ArrayList<>();
+        for (Object item : (List<?>) songs) {
+            if (!(item instanceof Map)) continue;
+            SongSearchItem song = toSongItem((Map<String, Object>) item);
+            if (song.getId() == null || song.getId().isEmpty() || song.getId().equals(seedId)) continue;
+            out.add(song);
+            if (out.size() >= limit) break;
+        }
+        return out;
+    }
+
+    /**
+     * Audio-fingerprint match (听歌识曲), proxying to NetEase's
+     * {@code /music/audio/match} — the endpoint TuneFreeNext and the official
+     * clients call with a locally computed fingerprint. Payload per public
+     * implementations (pyncm {@code GetMatchTrackByFP}, NeteaseCloudMusicApi
+     * {@code audio_match}): {@code {audioFP: base64 fingerprint,
+     * duration: seconds, sessionId: string}}.
+     *
+     * @return matched song in the unified shape, or {@code matched=false}
+     *         when upstream finds nothing (a normal outcome, not an error)
+     */
+    public RecognizeResultView recognize(
+            String audioFP, int durationSec, String sessionId) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("audioFP", audioFP);
+        payload.put("duration", durationSec);
+        payload.put("sessionId", sessionId == null || sessionId.trim().isEmpty()
+                ? java.util.UUID.randomUUID().toString() : sessionId.trim());
+        Map<String, Object> json = encryptedPost("/music/audio/match", payload);
+        return parseRecognizeResult(json);
+    }
+
+    /**
+     * Match responses wrap the song as {@code result.song} (with
+     * {@code result.startTime} in ms); tolerate {@code data.song} / bare
+     * {@code song} shapes from the other client protocols.
+     */
+    @SuppressWarnings("unchecked")
+    private RecognizeResultView parseRecognizeResult(
+            Map<String, Object> json) {
+        RecognizeResultView view =
+                new RecognizeResultView(false, null, null);
+        if (json == null) return view;
+        Map<String, Object> result = asMap(json.get("result"));
+        if (result == null) result = asMap(json.get("data"));
+        Map<String, Object> song = result == null ? asMap(json.get("song")) : asMap(result.get("song"));
+        if (song == null) return view;
+        SongSearchItem item = toSongItem(song);
+        if (item.getId() == null || item.getId().isEmpty()) return view;
+        view.setMatched(true);
+        view.setSong(item);
+        if (result != null) view.setStartTimeMs(asLongObj(result.get("startTime")));
+        return view;
+    }
+
+    /**
+     * POSTs {@code payload} to a NetEase endpoint that requires client
+     * encryption: eapi first ({@code interface.music.163.com/eapi<path>}),
+     * then linuxapi forward. Throws only when both fail.
+     */
+    private Map<String, Object> encryptedPost(String path, Map<String, Object> payload) {
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            throw new MusicBusinessException(MusicErrorCode.UPSTREAM_SEARCH_FAILED,
+                    "failed to build netease payload: " + e.getMessage(), e);
+        }
+        try {
+            Request req = new Request.Builder()
+                    .url("https://interface.music.163.com/eapi" + path)
+                    .header("Referer", REFERER)
+                    .header("Cookie", COOKIE)
+                    .header("User-Agent", USER_AGENT)
+                    .post(new okhttp3.FormBody.Builder()
+                            .add("params", NeteaseCrypto.eapiParams(path, json))
+                            .build())
+                    .build();
+            Map<String, Object> result = callJson(req, MusicErrorCode.UPSTREAM_SEARCH_FAILED);
+            ensureUpstreamOk(result);
+            return result;
+        } catch (Exception e) {
+            log.warn("Netease eapi {} failed, trying linuxapi: {}", path, e.getMessage());
+        }
+        Request req = new Request.Builder()
+                .url("https://music.163.com/api/linux/forward")
+                .header("Referer", REFERER)
+                .header("Cookie", COOKIE)
+                .header("User-Agent", USER_AGENT)
+                .post(new okhttp3.FormBody.Builder()
+                        .add("eparams", NeteaseCrypto.linuxApiEparams(path, json))
+                        .build())
+                .build();
+        Map<String, Object> result = callJson(req, MusicErrorCode.UPSTREAM_SEARCH_FAILED);
+        ensureUpstreamOk(result);
+        return result;
+    }
+
+    private void ensureUpstreamOk(Map<String, Object> json) {
+        Integer code = json == null ? null : asInt(json.get("code"));
+        if (code != null && code != 200) {
+            throw new MusicBusinessException(MusicErrorCode.UPSTREAM_SEARCH_FAILED,
+                    "netease upstream business error code=" + code);
+        }
     }
 
     /**

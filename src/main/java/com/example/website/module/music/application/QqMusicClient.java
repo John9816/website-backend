@@ -374,6 +374,111 @@ public class QqMusicClient {
     }
 
     /**
+     * Similar songs via {@code music.recommend.TrackRelationServer/GetSimilarSongs}.
+     * That module keys on the numeric songid, while the rest of this site uses
+     * songmid, so a non-numeric id is first resolved through the song-detail
+     * module. Returns an empty list (never throws) when upstream has no
+     * similar songs or the lookup fails — similar songs are an enhancement,
+     * not a hard dependency of the player.
+     */
+    public List<SongSearchItem> fetchSimilarSongs(String id, int limit) {
+        try {
+            Long songId = numericSongId(id);
+            if (songId == null) return Collections.emptyList();
+
+            Map<String, Object> param = new LinkedHashMap<>();
+            param.put("songid", songId);
+            Map<String, Object> req1 = new LinkedHashMap<>();
+            req1.put("module", "music.recommend.TrackRelationServer");
+            req1.put("method", "GetSimilarSongs");
+            req1.put("param", param);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("req_1", req1);
+
+            Map<String, Object> json = musicUPost(body, MusicErrorCode.UPSTREAM_SEARCH_FAILED);
+            return parseSimilarSongs(json, id, Math.max(1, limit));
+        } catch (Exception e) {
+            log.warn("QQ similar songs failed for {}: {}", id, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /** Numeric songid for a songmid (or the id itself when already numeric); null when unknown. */
+    private Long numericSongId(String id) {
+        if (id == null || id.trim().isEmpty()) return null;
+        String trimmed = id.trim();
+        try {
+            return Long.parseLong(trimmed);
+        } catch (NumberFormatException ignored) {
+            // songmid — resolve below
+        }
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("song_mid", trimmed);
+        Map<String, Object> req1 = new LinkedHashMap<>();
+        req1.put("module", "music.pf_song_detail_svr");
+        req1.put("method", "get_song_detail_yqq");
+        req1.put("param", param);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("req_1", req1);
+        Map<String, Object> json = musicUPost(body, MusicErrorCode.UPSTREAM_SEARCH_FAILED);
+        Map<String, Object> data = unwrapMusicUData(json);
+        Map<String, Object> track = data == null ? null : asMap(data.get("track_info"));
+        return track == null ? null : asLongObj(track.get("id"));
+    }
+
+    /**
+     * GetSimilarSongs groups results into recommendation cards
+     * ({@code data.song[].song[]}); older/related modules return a flat
+     * {@code songInfoList}. Flatten both, de-duplicate by mid and drop the
+     * seed song itself.
+     */
+    @SuppressWarnings("unchecked")
+    private List<SongSearchItem> parseSimilarSongs(Map<String, Object> json, String seedId, int limit) {
+        Map<String, Object> data = unwrapMusicUData(json);
+        if (data == null) return Collections.emptyList();
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Object groups = data.get("song");
+        if (groups instanceof List) {
+            for (Object group : (List<?>) groups) {
+                if (!(group instanceof Map)) continue;
+                Object songs = ((Map<String, Object>) group).get("song");
+                if (songs instanceof List) {
+                    for (Object song : (List<?>) songs) {
+                        if (song instanceof Map) rows.add((Map<String, Object>) song);
+                    }
+                } else if (((Map<String, Object>) group).get("mid") != null) {
+                    rows.add((Map<String, Object>) group);
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            Object flat = firstNonEmptyList(data.get("songInfoList"), data.get("list"));
+            if (flat instanceof List) {
+                for (Object song : (List<?>) flat) {
+                    if (song instanceof Map) rows.add((Map<String, Object>) song);
+                }
+            }
+        }
+
+        List<SongSearchItem> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Map<String, Object> row : rows) {
+            SongSearchItem item = toSongItem(row);
+            String mid = item.getId();
+            if (mid == null || mid.isEmpty() || mid.equals(seedId) || !seen.add(mid)) continue;
+            out.add(item);
+            if (out.size() >= limit) break;
+        }
+        return out;
+    }
+
+    private static Object firstNonEmptyList(Object first, Object second) {
+        if (first instanceof List && !((List<?>) first).isEmpty()) return first;
+        return second;
+    }
+
+    /**
      * QQ toplist list. Posts to {@code musicu.fcg} with
      * {@code musicToplist.ToplistInfoServer/GetAll} and flattens the
      * {@code group[].toplist[]} structure into a single list.

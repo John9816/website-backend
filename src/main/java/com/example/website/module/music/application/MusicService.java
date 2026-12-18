@@ -71,4 +71,12 @@ public class MusicService {
         return lyricService.lyric(rawSource, id);
     }
 
+    public List<SongSearchItem> similarSongs(String rawSource, String id, int limit) {
+        return catalogService.similarSongs(rawSource, id, limit);
+    }
+
+    public RecognizeResultView recognize(RecognizeRequest request) {
+        return catalogService.recognize(request);
+    }
+
 }

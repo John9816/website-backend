@@ -8,6 +8,9 @@ import com.example.website.module.music.api.dto.AlbumDetailView;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.PlaylistDetailView;
 import com.example.website.module.music.api.dto.PlaylistListView;
+import com.example.website.module.music.api.dto.RecognizeRequest;
+import com.example.website.module.music.api.dto.RecognizeResultView;
+import com.example.website.module.music.api.dto.SongSearchItem;
 import com.example.website.module.music.api.dto.ToplistDetailView;
 import com.example.website.module.music.api.dto.ToplistItem;
 import com.example.website.module.music.api.dto.ToplistListView;
@@ -16,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -296,6 +300,39 @@ public class MusicCatalogService {
             }
             return view;
         });
+    }
+
+    /**
+     * Similar songs for the player ("猜你喜欢"-style rail). QQ and NetEase
+     * have official similar-song endpoints; Kuwo/Qishui do not, and return an
+     * empty list rather than an error so the frontend can hide the rail.
+     */
+    public List<SongSearchItem> similarSongs(String rawSource, String id, int limit) {
+        MusicSource source = MusicSource.of(rawSource);
+        String sid = requireId(id);
+        int safeLimit = Math.max(1, Math.min(50, limit));
+        switch (source) {
+            case QQ:
+                return qq.fetchSimilarSongs(sid, safeLimit);
+            case NETEASE:
+                return netease.fetchSimilarSongs(sid, safeLimit);
+            default:
+                return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 听歌识曲 proxy: forwards the client-computed audio fingerprint to
+     * NetEase's match endpoint. See {@link RecognizeRequest} for the wire
+     * format the frontend must produce.
+     */
+    public RecognizeResultView recognize(RecognizeRequest request) {
+        if (request == null || request.getAudioFP() == null || request.getAudioFP().trim().isEmpty()
+                || request.getDuration() == null || request.getDuration() <= 0) {
+            throw new MusicBusinessException(MusicErrorCode.INVALID_SOURCE,
+                    "audioFP and positive duration are required");
+        }
+        return netease.recognize(request.getAudioFP().trim(), request.getDuration(), request.getSessionId());
     }
 
     private ArtistDetailView fetchArtistDetail(MusicSource source, String id) {

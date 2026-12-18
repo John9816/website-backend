@@ -7,6 +7,9 @@ import com.example.website.module.music.api.dto.AlbumDetailView;
 import com.example.website.module.music.api.dto.LyricView;
 import com.example.website.module.music.api.dto.PlaylistDetailView;
 import com.example.website.module.music.api.dto.PlaylistListView;
+import com.example.website.module.music.api.dto.RecognizeRequest;
+import com.example.website.module.music.api.dto.RecognizeResultView;
+import com.example.website.module.music.api.dto.SongSearchItem;
 import com.example.website.module.music.api.dto.PlayInfo;
 import com.example.website.module.music.api.dto.SearchResultView;
 import com.example.website.module.music.api.dto.ToplistDetailView;
@@ -17,11 +20,14 @@ import com.example.website.module.membership.application.MembershipService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
 import java.util.List;
 
 @Slf4j
@@ -132,5 +138,28 @@ public class MusicController {
                                                     @RequestParam(defaultValue = "1") int page,
                                                     @RequestParam(defaultValue = "30") int pageSize) {
         return ApiResponse.ok(musicService.artistWorks(source, id, type, page, pageSize));
+    }
+
+    /**
+     * Similar songs for {@code source}+{@code id} (QQ songmid / NetEase song
+     * id). Sources without a similar-song endpoint (kuwo, qishui) return an
+     * empty list.
+     */
+    @GetMapping("/similar")
+    public ApiResponse<List<SongSearchItem>> similar(@RequestParam String source,
+                                                     @RequestParam String id,
+                                                     @RequestParam(defaultValue = "20") int limit) {
+        return ApiResponse.ok(musicService.similarSongs(source, id, limit));
+    }
+
+    /**
+     * 听歌识曲： the client computes a NetEase audio fingerprint locally from
+     * an 8000 Hz mono recording and posts it here; see
+     * {@link RecognizeRequest} for the exact format. Returns
+     * {@code matched=false} when nothing matches.
+     */
+    @PostMapping("/recognize")
+    public ApiResponse<RecognizeResultView> recognize(@Valid @RequestBody RecognizeRequest request) {
+        return ApiResponse.ok(musicService.recognize(request));
     }
 }

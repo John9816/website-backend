@@ -134,7 +134,7 @@ public class MusicPlaybackService {
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
                 if (source == MusicSource.QISHUI) enrichMetadataFromCatalog(response, source, sid);
-                proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
+                attachProxyPlayUrl(response); // direct CDN primary; proxy URL as client fallback (cache stays absolute)
                 logPlayResolution(source, quality, "cache", startedNanos, true, null);
                 return response;
             }
@@ -161,7 +161,7 @@ public class MusicPlaybackService {
                 if (source == MusicSource.QISHUI) {
                     enrichMetadataFromCatalog(response, source, sid);
                 }
-                proxyRemotePlayUrl(response); // same-origin proxy for restricted networks (cache stays absolute)
+                attachProxyPlayUrl(response); // direct CDN primary; proxy URL as client fallback (cache stays absolute)
                 boolean cacheHit = Boolean.TRUE.equals(response.getFromCache());
                 logPlayResolution(source, quality, cacheHit ? "cache" : "upstream", startedNanos, cacheHit, null);
                 return response;
@@ -839,14 +839,16 @@ public class MusicPlaybackService {
     }
 
     /**
-     * Corporate/restricted networks often block direct access to third-party music CDNs
-     * (e.g. tunefree.sayqz.com, qqmusic CDN, netease CDN). Wrap such absolute play URLs
-     * in the same-origin media proxy provided by the ECS Node server (/_media?url=...).
-     * The browser then only talks to our own domain; the Node proxy follows redirects
-     * and relays Range requests server-side. Applied only to the response handed to the
-     * client — the cache keeps the original absolute URL so probes/TTL stay correct.
+     * Audio goes direct from the upstream CDN to the browser by default: relaying every
+     * byte through this ECS (3 Mbps uplink) made playback stutter as soon as more than
+     * one listener streamed FLAC. Corporate/restricted networks may still block the
+     * third-party CDNs, so we also hand the client a same-origin media-proxy URL
+     * (/_media?url=..., served by the ECS Node server, which follows redirects and
+     * relays Range requests) in {@code proxyPlayUrl}; the client switches to it only
+     * when direct playback errors or stalls. Applied only to the response handed to
+     * the client — the cache keeps the original absolute URL so probes/TTL stay correct.
      */
-    private PlayInfo proxyRemotePlayUrl(PlayInfo info) {
+    private PlayInfo attachProxyPlayUrl(PlayInfo info) {
         if (info == null) return info;
         String url = info.getPlayUrl();
         if (isEmpty(url)) return info;
@@ -864,8 +866,7 @@ public class MusicPlaybackService {
                 && effective != MusicSource.KUWO) {
             return info;
         }
-        String proxied = "/_media?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8);
-        info.setPlayUrl(proxied);
+        info.setProxyPlayUrl("/_media?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8));
         return info;
     }
 
@@ -1012,6 +1013,7 @@ public class MusicPlaybackService {
         p.setCoverUrl(src.getCoverUrl());
         p.setDurationSec(src.getDurationSec());
         p.setPlayUrl(src.getPlayUrl());
+        p.setProxyPlayUrl(src.getProxyPlayUrl());
         p.setRequestedQuality(src.getRequestedQuality());
         p.setActualQuality(src.getActualQuality());
         p.setFileSize(src.getFileSize());

@@ -28,6 +28,14 @@ public class PlayInfo {
     private Integer durationSec;
     private String playUrl;
     /**
+     * Same-origin media-proxy fallback for {@link #playUrl} ({@code /_media?url=...}).
+     * {@code playUrl} itself is the direct upstream CDN URL so audio bytes normally bypass
+     * our ECS egress entirely; the client only switches to this proxied URL when the direct
+     * CDN is unreachable from its network (restricted/corporate networks). Only populated
+     * for QQ/NetEase/Kuwo; {@code null} for Qishui/dl74520 same-origin streams.
+     */
+    private String proxyPlayUrl;
+    /**
      * Rich-client direct playback URL for Qishui (TuneFree v1) tracks. When present the browser
      * fetches the CENC-encrypted bytes from this upstream CDN URL itself and decrypts them
      * client-side, keeping the audio bytes off our ECS egress entirely. {@code null} for non-Qishui

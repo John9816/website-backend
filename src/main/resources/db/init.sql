@@ -202,3 +202,17 @@ CREATE TABLE IF NOT EXISTS music_share (
 --     ('Dev Tools', 'tools', 1),
 --     ('AI',        'robot', 2),
 --     ('News',      'rss',   3);
+
+CREATE TABLE IF NOT EXISTS notification (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    content VARCHAR(2000) DEFAULT NULL,
+    link VARCHAR(500) DEFAULT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_notification_user_read_created (user_id, is_read, created_at),
+    CONSTRAINT fk_notification_user FOREIGN KEY (user_id) REFERENCES `user` (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='User notifications';

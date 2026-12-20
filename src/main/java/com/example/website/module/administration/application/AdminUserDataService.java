@@ -4,7 +4,6 @@ package com.example.website.module.administration.application;
 
 import com.example.website.module.identity.api.dto.AdminUserDetailView;
 import com.example.website.module.ai.infrastructure.persistence.AiConversationRepository;
-import com.example.website.module.content.infrastructure.persistence.ContentArticleRepository;
 import com.example.website.module.images.infrastructure.persistence.GeneratedImageRepository;
 import com.example.website.module.knowledge.infrastructure.persistence.KbDocRepository;
 import com.example.website.module.music.infrastructure.persistence.MusicFavoriteRepository;
@@ -21,7 +20,6 @@ import javax.persistence.PersistenceContext;
 @RequiredArgsConstructor
 class AdminUserDataService {
     private final GeneratedImageRepository generatedImageRepository;
-    private final ContentArticleRepository contentArticleRepository;
     private final KbDocRepository kbDocRepository;
     private final AiConversationRepository aiConversationRepository;
     private final MusicFavoriteRepository musicFavoriteRepository;
@@ -32,7 +30,6 @@ class AdminUserDataService {
 
     void populateCounts(Long userId, AdminUserDetailView view) {
         view.setImageCount(generatedImageRepository.countByUserId(userId));
-        view.setArticleCount(contentArticleRepository.countByUserId(userId));
         view.setKbDocCount(kbDocRepository.countByUserId(userId));
         view.setConversationCount(aiConversationRepository.countByUserId(userId));
         view.setMusicFavoriteCount(musicFavoriteRepository.countByUserId(userId));

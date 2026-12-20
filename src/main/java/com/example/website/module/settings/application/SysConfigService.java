@@ -25,11 +25,7 @@ public class SysConfigService {
             "image.upload.dir", "image.persist.remote-url-mode",
             "music.tunefree.udid", "music.tunefree.token", "music.tunefree.token_updated_at",
             "music.tunefree.token_status",
-            "migration.legacyNav.done", "content.autopilot.dedupDays",
-            "content.evidence.maxQueries", "content.evidence.perQuery",
-            "content.review.minScore", "content.review.maxRevisions",
-            "content.cover.fallback.url", "content.cover.fallback.model",
-            "content.cover.fallback.ratio", "content.cover.fallback.resolution"
+            "migration.legacyNav.done"
     ));
 
     private final SysConfigRepository configRepository;

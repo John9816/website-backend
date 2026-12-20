@@ -75,7 +75,6 @@ public class SecurityConfig {
                 .antMatchers("/api/auth/**").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/v1/image/file/**").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/v1/user/avatar/**").permitAll()
-                .antMatchers(HttpMethod.GET, "/api/v1/content/assets/**").permitAll()
                 .antMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .antMatchers(HttpMethod.GET, "/nav/**").permitAll()
                 .antMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
@@ -88,10 +87,6 @@ public class SecurityConfig {
                 .antMatchers("/books/**").authenticated()
                 .antMatchers("/api/v1/books/**").authenticated()
                 .antMatchers(HttpMethod.GET, "/api/v1/image/list").authenticated()
-                // Automation can write to the one globally configured official account.
-                .antMatchers("/api/content/automation/**").hasRole(ROLE_ADMIN)
-                // User-scoped content template endpoints.
-                .antMatchers("/api/content/**").authenticated()
                 // Admin endpoints
                 .antMatchers("/api/admin/**").hasRole(ROLE_ADMIN)
                 // User endpoints

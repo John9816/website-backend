@@ -142,7 +142,6 @@ class AdminUserManagementIntegrationTests {
                 .andExpect(jsonPath("$.data.lastLoginAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.activeSessions").value(1))
                 .andExpect(jsonPath("$.data.imageCount").value(0))
-                .andExpect(jsonPath("$.data.articleCount").value(0))
                 .andExpect(jsonPath("$.data.kbDocCount").value(0))
                 .andExpect(jsonPath("$.data.conversationCount").value(0))
                 .andExpect(jsonPath("$.data.musicFavoriteCount").value(0))

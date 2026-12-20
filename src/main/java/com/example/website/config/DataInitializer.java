@@ -11,8 +11,6 @@ import com.example.website.module.identity.infrastructure.persistence.UserReposi
 import com.example.website.module.ai.application.AiConversationService;
 import com.example.website.module.images.application.ImageService;
 import com.example.website.module.settings.application.SysConfigService;
-import com.example.website.module.content.application.WechatOfficialAccountClient;
-import com.example.website.module.content.application.WebSearchService;
 import com.example.website.module.music.application.TuneFreeAuthService;
 import com.example.website.module.music.application.MusicPlaybackService;
 import com.example.website.module.reading.application.ImportedBookSourceReader;
@@ -46,18 +44,8 @@ public class DataInitializer implements CommandLineRunner {
             "image.upload.dir",
             "image.persist.remote-url-mode",
             "music.tunefree.udid",
-            "content.autopilot.dedupDays",
-            "content.evidence.maxQueries",
-            "content.evidence.perQuery",
-            "content.review.minScore",
-            "content.review.maxRevisions",
             "oreate.proxy.url",
             "oreate.proxy.apiKey",
-            "content.cover.fallback.enabled",
-            "content.cover.fallback.url",
-            "content.cover.fallback.model",
-            "content.cover.fallback.ratio",
-            "content.cover.fallback.resolution",
             "image.gofile.url",
             "image.gofile.token"
     ));
@@ -250,25 +238,7 @@ public class DataInitializer implements CommandLineRunner {
                         + "mimo-v2.5-tts-voiceclone,mimo-v2-pro,mimo-v2-flash,mimo-v2-omni,mimo-v2-tts",
                 "Comma-separated list of supported upstream AI models."));
 
-        all.add(new SeedEntry(WechatOfficialAccountClient.CFG_APP_ID, "",
-                "WeChat Official Account AppID."));
-        all.add(new SeedEntry(WechatOfficialAccountClient.CFG_APP_SECRET, "",
-                "WeChat Official Account AppSecret."));
-        all.add(new SeedEntry(WechatOfficialAccountClient.CFG_AUTHOR, "",
-                "Default author used for WeChat drafts."));
-        all.add(new SeedEntry(WechatOfficialAccountClient.CFG_SOURCE_URL, "",
-                "Default original-content URL used for WeChat drafts."));
-        all.add(new SeedEntry("wechat.coverMediaId", "",
-                "Default WeChat cover material media_id."));
-        all.add(new SeedEntry("wechat.freePublishEnabled", "false",
-                "Whether the account supports one-click free publishing."));
 
-        all.add(new SeedEntry(WebSearchService.CFG_PROVIDER, "tavily",
-                "Evidence search provider: tavily or serper."));
-        all.add(new SeedEntry(WebSearchService.CFG_BASE_URL, "",
-                "Optional evidence search API endpoint override."));
-        all.add(new SeedEntry(WebSearchService.CFG_API_KEY, "",
-                "API key for evidence-backed web search."));
 
         all.add(new SeedEntry(TuneFreeAuthService.CFG_ACCOUNT, "",
                 "TuneFreeNext account."));
@@ -282,34 +252,6 @@ public class DataInitializer implements CommandLineRunner {
                 "Ordered sources used when matching a playable copy on another platform."));
         all.add(new SeedEntry(com.example.website.module.music.application.QqTextFallbackClient.CFG_API_KEY, "",
                 "API key for QQ text playback fallback. Empty disables only that resolver."));
-
-        // Content factory autopilot: unattended topic -> write -> WeChat draft pipeline.
-        all.add(new SeedEntry("content.autopilot.enabled", "false",
-                "Master switch for the unattended content pipeline. Set true to start auto-producing drafts."));
-        all.add(new SeedEntry("content.autopilot.userId", "",
-                "User id the autopilot produces articles for. Blank disables the pilot even when enabled."));
-        all.add(new SeedEntry("content.autopilot.times", "08:00,12:30,20:00",
-                "Comma-separated HH:mm daily slots at which the autopilot produces one article each."));
-        all.add(new SeedEntry("content.autopilot.categories", "科技 / 互联网,教育 / 职场,财政金融",
-                "Comma-separated columns rotated across the daily slots by slot index."));
-        all.add(new SeedEntry("content.autopilot.autoPublish", "false",
-                "Attempt WeChat API group-send after drafting. Requires a verified service account with freepublish."));
-        all.add(new SeedEntry("content.autopilot.generateCover", "true",
-                "Whether the autopilot generates a cover image for each article."));
-
-        // Content factory quality pipeline (TrendPublish core): editorial decision -> evidence
-        // completion -> article plan -> write -> quality review + at-most-one directed revision.
-        // Every stage is best-effort and independently switchable; all keys read at runtime.
-        all.add(new SeedEntry("content.decision.enabled", "true",
-                "Editorial decision: let the editor pick one topic from live hot topics with rationale. Set false to keep blind single-pick."));
-        // Evidence completion needs a web search key (content.search.apiKey, provider content.search.provider).
-        // No seed row: add these keys manually via the admin config API to enable evidence-backed writing.
-        all.add(new SeedEntry(com.example.website.module.content.application.EvidenceService.CFG_ENABLED, "true",
-                "Evidence completion master switch. Effective only when a search API key is set."));
-        all.add(new SeedEntry(com.example.website.module.content.application.ArticlePlanService.CFG_ENABLED, "true",
-                "Article plan: draft a structured outline before writing. Set false to let the writer self-structure."));
-        all.add(new SeedEntry(com.example.website.module.content.application.ArticleReviewService.CFG_ENABLED, "true",
-                "Quality review: score the draft and gate revision. Set false to skip review entirely."));
 
         return all;
     }

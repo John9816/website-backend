@@ -29,7 +29,6 @@ public class AdminUserDetailView {
 
     // Content assets
     private long imageCount;
-    private long articleCount;
     private long kbDocCount;
     private long conversationCount;
     private long musicFavoriteCount;

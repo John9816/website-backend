@@ -45,106 +45,6 @@
         "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
       }
     },
-    "ContentArticle" : {
-      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=user_id,updated_at,id, name=idx_content_article_user_updated, unique=false}, javax.persistence.Index{columnList=user_id,category,updated_at, name=idx_content_article_user_category_updated, unique=false}], name=content_article, schema=, uniqueConstraints=[]}" ],
-      "fields" : {
-        "automationJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=automation_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "category" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=80, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "contentHtml" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=content_html, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "contentMarkdown" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=content_markdown, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "coverImageUrl" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=cover_image_url, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "coverPrompt" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=2000, name=cover_prompt, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
-        "digest" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "errorMessage" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=error_message, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "evidenceJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=evidence_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
-        "imageMode" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=image_mode, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "inlineImagesJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=inline_images_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "layoutTheme" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=layout_theme, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "model" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=100, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "planJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=plan_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "qualityScore" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=quality_score, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "reviewJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=review_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "riskTipsJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=2000, name=risk_tips_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "status" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "tagsJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=2000, name=tags_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "title" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "topicsJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=topics_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "updatedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=updated_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.LastModifiedDate{}" ] ],
-        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "wechatMediaId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=wechat_media_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "wechatPublishId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=wechat_publish_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "wechatUrl" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=wechat_url, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
-      }
-    },
-    "ContentAutomationTask" : {
-      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=user_id,is_active, name=idx_user_active, unique=false}, javax.persistence.Index{columnList=next_run_at,is_active, name=idx_next_run, unique=false}, javax.persistence.Index{columnList=status,updated_at, name=idx_status, unique=false}], name=content_automation_task, schema=, uniqueConstraints=[]}" ],
-      "fields" : {
-        "configJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=TEXT, insertable=true, length=255, name=config_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
-        "failCount" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=fail_count, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
-        "isActive" : [ "java.lang.Boolean", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=is_active, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "lastError" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=last_error, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "lastRunAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=last_run_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "nextRunAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=next_run_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "runCount" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=run_count, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "runStartedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=run_started_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "scheduleExpression" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=schedule_expression, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "scheduleType" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=schedule_type, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "status" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "successCount" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=success_count, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "taskName" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=task_name, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "taskType" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=task_type, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "templateId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=template_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "updatedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=updated_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.LastModifiedDate{}" ] ],
-        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
-      }
-    },
-    "ContentAutopilotSlot" : {
-      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=content_autopilot_slot, schema=, uniqueConstraints=[]}" ],
-      "fields" : {
-        "articleId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=article_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "attempts" : [ "int", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=attempts, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "claimToken" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=claim_token, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "claimedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=claimed_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "completedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=completed_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
-        "lastError" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=last_error, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "nextRetryAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=next_retry_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "slotAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=slot_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "slotKey" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=80, name=slot_key, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Id{}" ] ],
-        "status" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=20, name=status, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "updatedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=updated_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.LastModifiedDate{}" ] ],
-        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
-      }
-    },
-    "ContentTemplate" : {
-      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=user_id,category, name=idx_user_category, unique=false}, javax.persistence.Index{columnList=template_type,is_active, name=idx_type_active, unique=false}, javax.persistence.Index{columnList=sort_order,id, name=idx_sort, unique=false}], name=content_template, schema=, uniqueConstraints=[]}" ],
-      "fields" : {
-        "category" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=80, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "contentTemplate" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=content_template, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "coverStyle" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=cover_style, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
-        "defaultAngle" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=TEXT, insertable=true, length=255, name=default_angle, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "defaultAudience" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=default_audience, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "defaultTone" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=default_tone, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "description" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
-        "imageMode" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=image_mode, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "isActive" : [ "java.lang.Boolean", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=is_active, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "layoutTheme" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=layout_theme, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "name" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "promptTemplate" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=TEXT, insertable=true, length=255, name=prompt_template, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
-        "sortOrder" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=sort_order, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "tagsJson" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=1000, name=tags_json, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "templateType" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=40, name=template_type, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "updatedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=updated_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.LastModifiedDate{}" ] ],
-        "usageCount" : [ "java.lang.Integer", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=usage_count, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
-        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
-      }
-    },
     "EmailVerificationCode" : {
       "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=email, created_at, name=idx_email_verification_email_created, unique=false}, javax.persistence.Index{columnList=email, purpose, created_at, name=idx_email_verification_email_purpose_created, unique=false}, javax.persistence.Index{columnList=request_ip, created_at, name=idx_email_verification_ip_created, unique=false}, javax.persistence.Index{columnList=expires_at, name=idx_email_verification_expires, unique=false}, javax.persistence.Index{columnList=used_at, name=idx_email_verification_used, unique=false}], name=email_verification_code, schema=, uniqueConstraints=[]}" ],
       "fields" : {
@@ -576,7 +476,6 @@
     "AdminUserDetailView" : {
       "request" : {
         "activeSessions" : [ "long", false, true, true ],
-        "articleCount" : [ "long", false, true, true ],
         "avatarUrl" : [ "java.lang.String", false, true, true ],
         "conversationCount" : [ "long", false, true, true ],
         "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
@@ -598,7 +497,6 @@
       },
       "response" : {
         "activeSessions" : [ "long", false, true, true ],
-        "articleCount" : [ "long", false, true, true ],
         "avatarUrl" : [ "java.lang.String", false, true, true ],
         "conversationCount" : [ "long", false, true, true ],
         "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
@@ -1163,280 +1061,6 @@
       "response" : {
         "newPassword" : [ "java.lang.String", false, true, true ],
         "oldPassword" : [ "java.lang.String", false, true, true ]
-      }
-    },
-    "ContentAgentRunJobView" : {
-      "request" : {
-        "article" : [ "ContentArticleView", false, true, true ],
-        "automation" : [ "ContentAutomationView", false, true, true ],
-        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "draft" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "errorMessage" : [ "java.lang.String", false, true, true ],
-        "jobId" : [ "java.lang.String", false, true, true ],
-        "stage" : [ "java.lang.String", false, true, true ],
-        "stageLabel" : [ "java.lang.String", false, true, true ],
-        "status" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "updatedAt" : [ "java.time.LocalDateTime", false, true, true ]
-      },
-      "response" : {
-        "article" : [ "ContentArticleView", false, true, true ],
-        "automation" : [ "ContentAutomationView", false, true, true ],
-        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "draft" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "errorMessage" : [ "java.lang.String", false, true, true ],
-        "jobId" : [ "java.lang.String", false, true, true ],
-        "stage" : [ "java.lang.String", false, true, true ],
-        "stageLabel" : [ "java.lang.String", false, true, true ],
-        "status" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "updatedAt" : [ "java.time.LocalDateTime", false, true, true ]
-      }
-    },
-    "ContentAgentRunRequest" : {
-      "request" : {
-        "autoPublish" : [ "java.lang.Boolean", false, true, true ],
-        "autoWechatDraft" : [ "java.lang.Boolean", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "generateCover" : [ "java.lang.Boolean", false, true, true ],
-        "instruction" : [ "java.lang.String", false, true, true ],
-        "length" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.lang.String", false, true, true ]
-      },
-      "response" : {
-        "autoPublish" : [ "java.lang.Boolean", false, true, true ],
-        "autoWechatDraft" : [ "java.lang.Boolean", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "generateCover" : [ "java.lang.Boolean", false, true, true ],
-        "instruction" : [ "java.lang.String", false, true, true ],
-        "length" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.lang.String", false, true, true ]
-      }
-    },
-    "ContentAgentRunResult" : {
-      "request" : {
-        "article" : [ "ContentArticleView", false, true, true ],
-        "automation" : [ "ContentAutomationView", false, true, true ],
-        "draft" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "topic" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ]
-      },
-      "response" : {
-        "article" : [ "ContentArticleView", false, true, true ],
-        "automation" : [ "ContentAutomationView", false, true, true ],
-        "draft" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ],
-        "topic" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ]
-      }
-    },
-    "ContentArticleGenerateRequest" : {
-      "request" : {
-        "angle" : [ "java.lang.String", false, true, true ],
-        "audience" : [ "java.lang.String", false, true, true ],
-        "autoPublish" : [ "java.lang.Boolean", false, true, true ],
-        "autoWechatDraft" : [ "java.lang.Boolean", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "coverStyle" : [ "java.lang.String", false, true, true ],
-        "generateCover" : [ "java.lang.Boolean", false, true, true ],
-        "imageMode" : [ "java.lang.String", false, true, true ],
-        "layoutTheme" : [ "java.lang.String", false, true, true ],
-        "length" : [ "java.lang.String", false, true, true ],
-        "model" : [ "java.lang.String", false, true, true ],
-        "researchDepth" : [ "java.lang.String", false, true, true ],
-        "researchEnabled" : [ "java.lang.Boolean", false, true, true ],
-        "searchQueries" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "tone" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.lang.String", false, true, true ],
-        "topics" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ]
-      },
-      "response" : {
-        "angle" : [ "java.lang.String", false, true, true ],
-        "audience" : [ "java.lang.String", false, true, true ],
-        "autoPublish" : [ "java.lang.Boolean", false, true, true ],
-        "autoWechatDraft" : [ "java.lang.Boolean", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "coverStyle" : [ "java.lang.String", false, true, true ],
-        "generateCover" : [ "java.lang.Boolean", false, true, true ],
-        "imageMode" : [ "java.lang.String", false, true, true ],
-        "layoutTheme" : [ "java.lang.String", false, true, true ],
-        "length" : [ "java.lang.String", false, true, true ],
-        "model" : [ "java.lang.String", false, true, true ],
-        "researchDepth" : [ "java.lang.String", false, true, true ],
-        "researchEnabled" : [ "java.lang.Boolean", false, true, true ],
-        "searchQueries" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "tone" : [ "java.lang.String", false, true, true ],
-        "topic" : [ "java.lang.String", false, true, true ],
-        "topics" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ]
-      }
-    },
-    "ContentArticleUpdateRequest" : {
-      "request" : {
-        "category" : [ "java.lang.String", false, true, true ],
-        "contentHtml" : [ "java.lang.String", false, true, true ],
-        "contentMarkdown" : [ "java.lang.String", false, true, true ],
-        "coverImageUrl" : [ "java.lang.String", false, true, true ],
-        "digest" : [ "java.lang.String", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ]
-      },
-      "response" : {
-        "category" : [ "java.lang.String", false, true, true ],
-        "contentHtml" : [ "java.lang.String", false, true, true ],
-        "contentMarkdown" : [ "java.lang.String", false, true, true ],
-        "coverImageUrl" : [ "java.lang.String", false, true, true ],
-        "digest" : [ "java.lang.String", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ]
-      }
-    },
-    "ContentArticleView" : {
-      "request" : {
-        "automation" : [ "java.lang.Object", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "contentHtml" : [ "java.lang.String", false, true, true ],
-        "contentMarkdown" : [ "java.lang.String", false, true, true ],
-        "coverImageUrl" : [ "java.lang.String", false, true, true ],
-        "coverPrompt" : [ "java.lang.String", false, true, true ],
-        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "digest" : [ "java.lang.String", false, true, true ],
-        "errorMessage" : [ "java.lang.String", false, true, true ],
-        "evidenceSources" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "id" : [ "java.lang.Long", false, true, true ],
-        "imageMode" : [ "java.lang.String", false, true, true ],
-        "inlineImages" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "layoutTheme" : [ "java.lang.String", false, true, true ],
-        "model" : [ "java.lang.String", false, true, true ],
-        "plan" : [ "java.lang.Object", false, true, true ],
-        "qualityScore" : [ "java.lang.Integer", false, true, true ],
-        "review" : [ "java.lang.Object", false, true, true ],
-        "riskTips" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "status" : [ "java.lang.String", false, true, true ],
-        "tags" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ],
-        "topics" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "updatedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "wechatMediaId" : [ "java.lang.String", false, true, true ],
-        "wechatPublishId" : [ "java.lang.String", false, true, true ],
-        "wechatUrl" : [ "java.lang.String", false, true, true ]
-      },
-      "response" : {
-        "automation" : [ "java.lang.Object", false, true, true ],
-        "category" : [ "java.lang.String", false, true, true ],
-        "contentHtml" : [ "java.lang.String", false, true, true ],
-        "contentMarkdown" : [ "java.lang.String", false, true, true ],
-        "coverImageUrl" : [ "java.lang.String", false, true, true ],
-        "coverPrompt" : [ "java.lang.String", false, true, true ],
-        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "digest" : [ "java.lang.String", false, true, true ],
-        "errorMessage" : [ "java.lang.String", false, true, true ],
-        "evidenceSources" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "id" : [ "java.lang.Long", false, true, true ],
-        "imageMode" : [ "java.lang.String", false, true, true ],
-        "inlineImages" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "layoutTheme" : [ "java.lang.String", false, true, true ],
-        "model" : [ "java.lang.String", false, true, true ],
-        "plan" : [ "java.lang.Object", false, true, true ],
-        "qualityScore" : [ "java.lang.Integer", false, true, true ],
-        "review" : [ "java.lang.Object", false, true, true ],
-        "riskTips" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "status" : [ "java.lang.String", false, true, true ],
-        "tags" : [ "java.util.List<java.lang.String>", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ],
-        "topics" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "updatedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "wechatMediaId" : [ "java.lang.String", false, true, true ],
-        "wechatPublishId" : [ "java.lang.String", false, true, true ],
-        "wechatUrl" : [ "java.lang.String", false, true, true ]
-      }
-    },
-    "ContentAutomationView" : {
-      "request" : {
-        "artifacts" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "currentStage" : [ "java.lang.String", false, true, true ],
-        "jobs" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "logs" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "publishRecords" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "qualityGate" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ]
-      },
-      "response" : {
-        "artifacts" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "currentStage" : [ "java.lang.String", false, true, true ],
-        "jobs" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "logs" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "publishRecords" : [ "java.util.List<java.lang.Object>", false, true, true ],
-        "qualityGate" : [ "java.util.Map<java.lang.String,java.lang.Object>", false, true, true ]
-      }
-    },
-    "ContentFactoryStatusView" : {
-      "request" : {
-        "aiReady" : [ "boolean", false, true, true ],
-        "configs" : [ "java.util.List<ContentStatusConfigView>", false, true, true ],
-        "imageReady" : [ "boolean", false, true, true ],
-        "wechatReady" : [ "boolean", false, true, true ]
-      },
-      "response" : {
-        "aiReady" : [ "boolean", false, true, true ],
-        "configs" : [ "java.util.List<ContentStatusConfigView>", false, true, true ],
-        "imageReady" : [ "boolean", false, true, true ],
-        "wechatReady" : [ "boolean", false, true, true ]
-      }
-    },
-    "ContentHotTopicView" : {
-      "request" : {
-        "capturedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "hot" : [ "java.lang.String", false, true, true ],
-        "id" : [ "java.lang.String", false, true, true ],
-        "rank" : [ "int", false, true, true ],
-        "source" : [ "java.lang.String", false, true, true ],
-        "sourceName" : [ "java.lang.String", false, true, true ],
-        "summary" : [ "java.lang.String", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ],
-        "url" : [ "java.lang.String", false, true, true ]
-      },
-      "response" : {
-        "capturedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "hot" : [ "java.lang.String", false, true, true ],
-        "id" : [ "java.lang.String", false, true, true ],
-        "rank" : [ "int", false, true, true ],
-        "source" : [ "java.lang.String", false, true, true ],
-        "sourceName" : [ "java.lang.String", false, true, true ],
-        "summary" : [ "java.lang.String", false, true, true ],
-        "title" : [ "java.lang.String", false, true, true ],
-        "url" : [ "java.lang.String", false, true, true ]
-      }
-    },
-    "ContentHotTopicsView" : {
-      "request" : {
-        "capturedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "items" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "sources" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ]
-      },
-      "response" : {
-        "capturedAt" : [ "java.time.LocalDateTime", false, true, true ],
-        "items" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ],
-        "sources" : [ "java.util.List<java.util.Map<java.lang.String,java.lang.Object>>", false, true, true ]
-      }
-    },
-    "ContentStatusConfigView" : {
-      "request" : {
-        "key" : [ "java.lang.String", false, true, true ],
-        "label" : [ "java.lang.String", false, true, true ],
-        "ready" : [ "boolean", false, true, true ]
-      },
-      "response" : {
-        "key" : [ "java.lang.String", false, true, true ],
-        "label" : [ "java.lang.String", false, true, true ],
-        "ready" : [ "boolean", false, true, true ]
-      }
-    },
-    "ContentStatusView" : {
-      "request" : {
-        "aiReady" : [ "boolean", false, true, true ],
-        "configs" : [ "java.util.List<ContentStatusView$ConfigStatus>", false, true, true ],
-        "imageReady" : [ "boolean", false, true, true ],
-        "wechatReady" : [ "boolean", false, true, true ]
-      },
-      "response" : {
-        "aiReady" : [ "boolean", false, true, true ],
-        "configs" : [ "java.util.List<ContentStatusView$ConfigStatus>", false, true, true ],
-        "imageReady" : [ "boolean", false, true, true ],
-        "wechatReady" : [ "boolean", false, true, true ]
       }
     },
     "CurrentUserView" : {
@@ -3210,16 +2834,6 @@
       } ],
       "returns" : "ApiResponse<java.lang.Void>"
     },
-    "{DELETE [/api/admin/content/articles/{id}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<java.lang.Void>"
-    },
     "{DELETE [/api/admin/image/history/{id} || /api/user/image/history/{id}]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -3256,26 +2870,6 @@
         "type" : "java.lang.Long"
       } ],
       "returns" : "ApiResponse<java.lang.Void>"
-    },
-    "{DELETE [/api/content/automation/{taskId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.lang.Void>"
-    },
-    "{DELETE [/api/content/templates/{templateId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.lang.Void>"
     },
     "{DELETE [/api/user/ai/conversations/{id}]}" : {
       "parameters" : [ {
@@ -3414,70 +3008,6 @@
       "parameters" : [ ],
       "returns" : "ApiResponse<java.util.List<SysConfigView>>"
     },
-    "{GET [/api/admin/content/articles/{id}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<ContentArticleView>"
-    },
-    "{GET [/api/admin/content/articles]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
-        "type" : "int"
-      } ],
-      "returns" : "ApiResponse<PageView<ContentArticleView>>"
-    },
-    "{GET [/api/admin/content/automation/run/{jobId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.String"
-      } ],
-      "returns" : "ApiResponse<ContentAgentRunJobView>"
-    },
-    "{GET [/api/admin/content/automation]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<ContentAutomationView>"
-    },
-    "{GET [/api/admin/content/autopilot]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      } ],
-      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{GET [/api/admin/content/hot]}" : {
-      "parameters" : [ {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=12, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
-        "type" : "java.lang.String"
-      } ],
-      "returns" : "ApiResponse<ContentHotTopicsView>"
-    },
-    "{GET [/api/admin/content/status]}" : {
-      "parameters" : [ ],
-      "returns" : "ApiResponse<ContentFactoryStatusView>"
-    },
     "{GET [/api/admin/image/generate/{taskId} || /api/user/image/generate/{taskId}]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -3586,121 +3116,6 @@
         "type" : "int"
       } ],
       "returns" : "ApiResponse<PageView<AdminUserView>>"
-    },
-    "{GET [/api/content/automation/search]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
-        "type" : "java.lang.String"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
-        "type" : "int"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<org.springframework.data.domain.Page<java.util.Map<java.lang.String, java.lang.Object>>>"
-    },
-    "{GET [/api/content/automation/statistics]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{GET [/api/content/automation/{taskId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{GET [/api/content/automation]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
-        "type" : "java.lang.Boolean"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
-        "type" : "int"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<org.springframework.data.domain.Page<java.util.Map<java.lang.String, java.lang.Object>>>"
-    },
-    "{GET [/api/content/templates/by-category]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
-        "type" : "java.lang.String"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.List<java.util.Map<java.lang.String, java.lang.Object>>>"
-    },
-    "{GET [/api/content/templates/categories]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.List<java.lang.String>>"
-    },
-    "{GET [/api/content/templates/search]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
-        "type" : "java.lang.String"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
-        "type" : "int"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<org.springframework.data.domain.Page<java.util.Map<java.lang.String, java.lang.Object>>>"
-    },
-    "{GET [/api/content/templates/statistics]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{GET [/api/content/templates/{templateId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{GET [/api/content/templates]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
-        "type" : "java.lang.Boolean"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
-        "type" : "int"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
-        "type" : "int"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<org.springframework.data.domain.Page<java.util.Map<java.lang.String, java.lang.Object>>>"
     },
     "{GET [/api/public/app/update], produces [application/json]}" : {
       "parameters" : [ ],
@@ -4057,13 +3472,6 @@
         "type" : "javax.servlet.http.HttpServletRequest"
       } ],
       "returns" : "ApiResponse<java.util.List<BookUserSourceView>>"
-    },
-    "{GET [/api/v1/content/assets/{filename}]}" : {
-      "parameters" : [ {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.String"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<byte[]>"
     },
     "{GET [/api/v1/image/file/{filename}]}" : {
       "parameters" : [ {
@@ -4709,93 +4117,6 @@
       } ],
       "returns" : "ApiResponse<SysConfigView>"
     },
-    "{POST [/api/admin/content/articles/generate-async]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
-        "type" : "ContentArticleGenerateRequest"
-      } ],
-      "returns" : "ApiResponse<ContentAgentRunJobView>"
-    },
-    "{POST [/api/admin/content/articles/generate]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
-        "type" : "ContentArticleGenerateRequest"
-      } ],
-      "returns" : "ApiResponse<ContentArticleView>"
-    },
-    "{POST [/api/admin/content/articles/{id}/publish]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/admin/content/articles/{id}/revise]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<ContentArticleView>"
-    },
-    "{POST [/api/admin/content/articles/{id}/visuals]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<ContentArticleView>"
-    },
-    "{POST [/api/admin/content/articles/{id}/wechat-draft]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/admin/content/automation/jobs/retry]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "AdminContentController$RetryJobRequest"
-      } ],
-      "returns" : "ApiResponse<ContentAutomationView>"
-    },
-    "{POST [/api/admin/content/automation/run]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
-        "type" : "ContentAgentRunRequest"
-      } ],
-      "returns" : "ApiResponse<ContentAgentRunJobView>"
-    },
-    "{POST [/api/admin/content/autopilot/run]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      } ],
-      "returns" : "ApiResponse<ContentAgentRunJobView>"
-    },
     "{POST [/api/admin/image/edit || /api/user/image/edit]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -4970,66 +4291,6 @@
         "type" : "javax.servlet.http.HttpServletResponse"
       } ],
       "returns" : "ApiResponse<LoginResponse>"
-    },
-    "{POST [/api/content/automation/{taskId}/disable]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/content/automation/{taskId}/enable]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/content/automation/{taskId}/execute]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/content/automation]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/content/templates/{templateId}/duplicate]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{POST [/api/content/templates]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
     },
     "{POST [/api/user/ai/conversations/{id}/messages], params [stream=true], produces [text/event-stream]}" : {
       "parameters" : [ {
@@ -5283,29 +4544,6 @@
       } ],
       "returns" : "ApiResponse<SysConfigView>"
     },
-    "{PUT [/api/admin/content/articles/{id}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "ContentArticleUpdateRequest"
-      } ],
-      "returns" : "ApiResponse<ContentArticleView>"
-    },
-    "{PUT [/api/admin/content/autopilot]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
-      } ],
-      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
     "{PUT [/api/admin/links/{id} || /api/user/links/{id}]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -5331,32 +4569,6 @@
         "type" : "AdminUserUpdateRequest"
       } ],
       "returns" : "ApiResponse<AdminUserView>"
-    },
-    "{PUT [/api/content/automation/{taskId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
-    },
-    "{PUT [/api/content/templates/{templateId}]}" : {
-      "parameters" : [ {
-        "annotations" : [ ],
-        "type" : "javax.servlet.http.HttpServletRequest"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
-        "type" : "java.lang.Long"
-      }, {
-        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
-        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
-      } ],
-      "returns" : "org.springframework.http.ResponseEntity<java.util.Map<java.lang.String, java.lang.Object>>"
     },
     "{PUT [/api/user/profile]}" : {
       "parameters" : [ {

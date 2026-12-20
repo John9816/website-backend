@@ -53,7 +53,7 @@ public class OkHttpConfig {
 
     @Bean(name = CLIENT_AI_UPSTREAM)
     public OkHttpClient aiUpstreamHttpClient(OkHttpClient okHttpClient) {
-        // Content-factory writer prompts are large and MiMo/reasoning models can exceed 3 minutes.
+        // AI writer prompts are large and MiMo/reasoning models can exceed 3 minutes.
         // Keep this aligned with the local reverse-proxy timeout (600s).
         return okHttpClient.newBuilder()
                 .connectTimeout(15, TimeUnit.SECONDS)

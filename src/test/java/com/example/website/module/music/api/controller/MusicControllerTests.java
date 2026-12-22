@@ -37,7 +37,7 @@ class MusicControllerTests {
         java.util.concurrent.ExecutorService requestThread = java.util.concurrent.Executors.newSingleThreadExecutor();
         try {
             java.util.concurrent.Future<?> response = requestThread.submit(
-                    () -> controller.play(request, "qq", "song", "320k", false));
+                    () -> controller.play(request, "qq", "song", "320k", false, null, null, null, null, null));
             org.junit.jupiter.api.Assertions.assertNotNull(response.get(300, java.util.concurrent.TimeUnit.MILLISECONDS));
         } finally { release.countDown(); requestThread.shutdownNow(); recorder.close(); }
     }
@@ -55,12 +55,12 @@ class MusicControllerTests {
         info.setSource(MusicSource.QQ);
         when(musicService.play("qq", "song-id", "320k")).thenReturn(info);
 
-        controller.play(request, "qq", "song-id", "320k", true);
+        controller.play(request, "qq", "song-id", "320k", true, null, null, null, null, null);
 
         verify(membershipService).requireActiveMembership(42L);
         verify(libraryService, never()).submit(42L, info);
 
-        controller.play(request, "qq", "song-id", "320k", false);
+        controller.play(request, "qq", "song-id", "320k", false, null, null, null, null, null);
 
         verify(membershipService, times(2)).requireActiveMembership(42L);
         verify(libraryService).submit(42L, info);

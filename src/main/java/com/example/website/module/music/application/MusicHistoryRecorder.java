@@ -19,19 +19,34 @@ import java.util.concurrent.TimeUnit;
 public class MusicHistoryRecorder {
     private final MusicLibraryService library;
     private final MusicMetrics metrics;
+    private final java.util.function.Consumer<PlayInfo> metadataEnricher;
     private final ScheduledThreadPoolExecutor worker;
     private final int capacity;
     private final Map<String, Pending> pending = new HashMap<>();
     private boolean closed;
 
     @Autowired
+    public MusicHistoryRecorder(MusicLibraryService library, MusicMetrics metrics,
+                                org.springframework.beans.factory.ObjectProvider<MusicPlaybackService> playback) {
+        this(library, metrics, 256, info -> {
+            MusicPlaybackService service = playback.getIfAvailable();
+            if (service != null) service.enrichForHistory(info);
+        });
+    }
+
     public MusicHistoryRecorder(MusicLibraryService library, MusicMetrics metrics) {
-        this(library, metrics, 256);
+        this(library, metrics, 256, null);
     }
 
     MusicHistoryRecorder(MusicLibraryService library, MusicMetrics metrics, int capacity) {
+        this(library, metrics, capacity, null);
+    }
+
+    private MusicHistoryRecorder(MusicLibraryService library, MusicMetrics metrics, int capacity,
+                                 java.util.function.Consumer<PlayInfo> metadataEnricher) {
         this.library = library;
         this.metrics = metrics;
+        this.metadataEnricher = metadataEnricher;
         this.capacity = capacity;
         // One writer preserves per-user retention ordering without parallel trim races.
         this.worker = new ScheduledThreadPoolExecutor(1, runnable -> {
@@ -88,6 +103,13 @@ public class MusicHistoryRecorder {
         long started = System.nanoTime();
         boolean success = false;
         try {
+            if (metadataEnricher != null) {
+                try {
+                    metadataEnricher.accept(info);
+                } catch (RuntimeException ignored) {
+                    // Metadata is best-effort; the history row is still written.
+                }
+            }
             library.recordPlay(item.userId, info, playedAt);
             success = true;
         } catch (RuntimeException ex) {
@@ -108,6 +130,30 @@ public class MusicHistoryRecorder {
                 pending.notifyAll();
                 if (!success) metrics.record(source, "history", "discarded", System.nanoTime());
             }
+        }
+    }
+
+    /**
+     * The client already knows the track it clicked; let it supply metadata
+     * the resolver omitted (Kuwo/Qishui catalog lookups are unreliable).
+     * Fill-missing only, and a placeholder name (the song id) is replaced.
+     */
+    public static void mergeClientMetadata(PlayInfo info, String name, String artist,
+                                           String album, String coverUrl, Integer durationSec) {
+        if (info == null) return;
+        if ((info.getName() == null || info.getName().trim().isEmpty()
+                || info.getName().equals(info.getId()))
+                && name != null && !name.trim().isEmpty() && !name.trim().equals(info.getId())) {
+            info.setName(name.trim());
+        }
+        if ((info.getArtist() == null || info.getArtist().trim().isEmpty())
+                && artist != null && !artist.trim().isEmpty()) info.setArtist(artist.trim());
+        if ((info.getAlbum() == null || info.getAlbum().trim().isEmpty())
+                && album != null && !album.trim().isEmpty()) info.setAlbum(album.trim());
+        if ((info.getCoverUrl() == null || info.getCoverUrl().trim().isEmpty())
+                && coverUrl != null && !coverUrl.trim().isEmpty()) info.setCoverUrl(coverUrl.trim());
+        if (info.getDurationSec() == null && durationSec != null && durationSec > 0) {
+            info.setDurationSec(durationSec);
         }
     }
 

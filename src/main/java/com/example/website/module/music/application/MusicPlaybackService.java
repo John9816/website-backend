@@ -133,7 +133,15 @@ public class MusicPlaybackService {
                 PlayInfo response = copyWithFromCache(cached);
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
-                if (source == MusicSource.QISHUI) enrichMetadataFromCatalog(response, source, sid);
+                if (coreMetaMissing(response)) {
+                    enrichMetadataFromCatalog(response, source, sid);
+                    if (!coreMetaMissing(response)) {
+                        PlayInfo clean = copyPlayInfo(response);
+                        clean.setFromCache(null);
+                        clean.setProxyPlayUrl(null);
+                        cachePlayInfo(key, clean);
+                    }
+                }
                 attachProxyPlayUrl(response); // direct CDN primary; proxy URL as client fallback (cache stays absolute)
                 logPlayResolution(source, quality, "cache", startedNanos, true, null);
                 return response;
@@ -268,7 +276,10 @@ public class MusicPlaybackService {
                     PlayInfo info = completed.get();
                     if (info == null) continue;
                     info.setRequestedQuality(quality.getRequestedValue());
-                    if (metaMissing(info)) fillMissingMetadata(info, meta.getIfReady());
+                    // The catalog lookup ran in parallel with resolution; give it
+                    // a short grace period instead of discarding it whenever the
+                    // (metadata-less) primary resolver wins the race.
+                    if (metaMissing(info)) fillMissingMetadata(info, meta.get(600L));
                     cachePlayInfo(key, info);
                     log.debug("Music play resolver winner source={} resolver={}", source.getValue(), resolver.value);
                     return info;
@@ -495,6 +506,22 @@ public class MusicPlaybackService {
 
         private SongSearchItem getIfReady() {
             return future != null && future.isDone() ? get() : null;
+        }
+
+        private SongSearchItem get(long timeoutMillis) {
+            if (future == null) return null;
+            try {
+                long wait = Math.min(TimeUnit.MILLISECONDS.toNanos(timeoutMillis),
+                        MusicRequestBudget.remainingNanos());
+                if (wait <= 0) return getIfReady();
+                return future.get(wait, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (ExecutionException | CancellationException
+                    | java.util.concurrent.TimeoutException ex) {
+                return null;
+            }
         }
 
         private SongSearchItem get() {
@@ -900,6 +927,32 @@ public class MusicPlaybackService {
         } catch (RuntimeException ex) {
             log.debug("Song metadata enrichment skipped for {}/{}: {}",
                     source.getValue(), sid, ex.getMessage());
+        }
+    }
+
+    private static boolean coreMetaMissing(PlayInfo info) {
+        if (info == null) return false;
+        return isEmpty(info.getName()) || info.getId() != null && info.getId().equals(info.getName())
+                || isEmpty(info.getArtist()) || isEmpty(info.getCoverUrl());
+    }
+
+    /**
+     * Async history path: fill missing name/artist/cover before the history
+     * row is written, under its own budget so it never delays playback.
+     */
+    public void enrichForHistory(PlayInfo info) {
+        if (info == null || info.getSource() == null || isEmpty(info.getId())
+                || !coreMetaMissing(info)) return;
+        try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(5L, TimeUnit.SECONDS)) {
+            SongSearchItem meta = fetchSongInfoOn(info.getSource(), info.getId());
+            if (meta == null) return;
+            if (isEmpty(info.getName()) || info.getId().equals(info.getName())) {
+                if (!isEmpty(meta.getName())) info.setName(meta.getName());
+            }
+            fillMissingMetadata(info, meta);
+        } catch (RuntimeException ex) {
+            log.debug("History metadata enrichment skipped for {}/{}: {}",
+                    info.getSource().getValue(), info.getId(), ex.getMessage());
         }
     }
 

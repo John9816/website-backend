@@ -166,17 +166,26 @@ public class MusicLibraryService {
         }
     }
 
+    // Merge, never erase: a later play whose resolver returned no metadata
+    // must not wipe the cover/artist/name an earlier play already stored.
+    // Only non-blank new values overwrite; a name equal to the song id is a
+    // placeholder and never replaces a real title.
     private void applyTrackFields(MusicPlayHistory entity,
                                   String name,
                                   String artist,
                                   String album,
                                   String coverUrl,
                                   Integer durationSec) {
-        entity.setName(limit(firstNonBlank(name, entity.getSongId()), 300));
-        entity.setArtist(limit(trimmedOrNull(artist), 300));
-        entity.setAlbum(limit(trimmedOrNull(album), 300));
-        entity.setCoverUrl(limit(trimmedOrNull(coverUrl), 1000));
-        entity.setDurationSec(normalizeDuration(durationSec));
+        String newName = trimmedOrNull(name);
+        if (newName != null && !newName.equals(entity.getSongId())) {
+            entity.setName(limit(newName, 300));
+        } else if (trimmedOrNull(entity.getName()) == null) {
+            entity.setName(limit(firstNonBlank(newName, entity.getSongId()), 300));
+        }
+        if (trimmedOrNull(artist) != null) entity.setArtist(limit(trimmedOrNull(artist), 300));
+        if (trimmedOrNull(album) != null) entity.setAlbum(limit(trimmedOrNull(album), 300));
+        if (trimmedOrNull(coverUrl) != null) entity.setCoverUrl(limit(trimmedOrNull(coverUrl), 1000));
+        if (normalizeDuration(durationSec) != null) entity.setDurationSec(normalizeDuration(durationSec));
     }
 
     private void applyTrackFields(MusicFavorite entity,
@@ -185,11 +194,16 @@ public class MusicLibraryService {
                                   String album,
                                   String coverUrl,
                                   Integer durationSec) {
-        entity.setName(limit(requireText(name, "name is required"), 300));
-        entity.setArtist(limit(trimmedOrNull(artist), 300));
-        entity.setAlbum(limit(trimmedOrNull(album), 300));
-        entity.setCoverUrl(limit(trimmedOrNull(coverUrl), 1000));
-        entity.setDurationSec(normalizeDuration(durationSec));
+        String newName = requireText(name, "name is required");
+        String existingName = trimmedOrNull(entity.getName());
+        if (!(newName.equals(entity.getSongId()) && existingName != null
+                && !existingName.equals(entity.getSongId()))) {
+            entity.setName(limit(newName, 300));
+        }
+        if (trimmedOrNull(artist) != null) entity.setArtist(limit(trimmedOrNull(artist), 300));
+        if (trimmedOrNull(album) != null) entity.setAlbum(limit(trimmedOrNull(album), 300));
+        if (trimmedOrNull(coverUrl) != null) entity.setCoverUrl(limit(trimmedOrNull(coverUrl), 1000));
+        if (normalizeDuration(durationSec) != null) entity.setDurationSec(normalizeDuration(durationSec));
     }
 
     private int normalizeSize(int size) {

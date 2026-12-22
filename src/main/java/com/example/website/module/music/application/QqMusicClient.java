@@ -369,6 +369,15 @@ public class QqMusicClient {
         if (album != null) {
             v.setAlbum(asString(album.get("name")));
             v.setAlbumId(asString(album.get("mid")));
+            String albumMid = asString(album.get("mid"));
+            if (albumMid != null && !albumMid.isEmpty()) {
+                v.setCoverUrl("https://y.gtimg.cn/music/photo_new/T002R500x500M000" + albumMid + ".jpg");
+            }
+        }
+        Integer interval = asInt(t.get("interval"));
+        if (interval != null && interval > 0) {
+            v.setDurationSec(interval);
+            v.setDurationMs((long) interval * 1000L);
         }
         return (v.getName() == null || v.getName().isEmpty()) ? null : v;
     }

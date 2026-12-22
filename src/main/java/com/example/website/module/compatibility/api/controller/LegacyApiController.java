@@ -83,10 +83,16 @@ public class LegacyApiController {
                                           @RequestParam String source,
                                           @RequestParam String id,
                                           @RequestParam(required = false) String quality,
-                                          @RequestParam(defaultValue = "false") boolean prefetch) {
+                                          @RequestParam(defaultValue = "false") boolean prefetch,
+                                      @RequestParam(required = false) String name,
+                                      @RequestParam(required = false) String artist,
+                                      @RequestParam(required = false) String album,
+                                      @RequestParam(required = false) String coverUrl,
+                                      @RequestParam(required = false) Integer durationSec) {
         Long userId = request == null ? null : (Long) request.getAttribute("userId");
         membershipService.requireActiveMembership(userId);
         PlayInfo info = musicService.play(source, id, quality);
+        MusicHistoryRecorder.mergeClientMetadata(info, name, artist, album, coverUrl, durationSec);
         if (userId != null && !prefetch) {
             try {
                 historyRecorder.submit(userId, info);

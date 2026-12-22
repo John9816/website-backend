@@ -355,7 +355,29 @@ public class KuwoMusicClient implements AutoCloseable {
         v.setArtist(artist);
         setArtistIds(v, data);
         v.setAlbum(asString(data.get("album")));
+        v.setCoverUrl(firstNonEmpty(asString(data.get("pic")), asString(data.get("albumpic")),
+                asString(data.get("artistpic")), asString(data.get("hts_PICPATH")),
+                asString(data.get("PICPATH"))));
+        Integer duration = asInt(data.get("duration"));
+        if (duration == null) duration = parseSongTimeMinutes(asString(data.get("songTimeMinutes")));
+        if (duration != null && duration > 0) {
+            v.setDurationSec(duration);
+            v.setDurationMs((long) duration * 1000L);
+        }
         return v;
+    }
+
+    private static Integer parseSongTimeMinutes(String value) {
+        if (value == null) return null;
+        String[] parts = value.trim().split(":");
+        try {
+            if (parts.length == 2) return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
+            if (parts.length == 3) return Integer.parseInt(parts[0]) * 3600
+                    + Integer.parseInt(parts[1]) * 60 + Integer.parseInt(parts[2]);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        return null;
     }
 
     /**

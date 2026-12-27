@@ -41,6 +41,11 @@ public class RefreshToken {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    // Assigned on first rotation. All replacements, including grace retries,
+    // share the original row id even after the original row is cleaned up.
+    @Column(name = "family_id")
+    private Long familyId;
+
     @Column(name = "token_hash", nullable = false, length = 64)
     private String tokenHash;
 

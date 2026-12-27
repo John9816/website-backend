@@ -42,7 +42,7 @@ public class AppProperties {
         private long refreshExpireDays = 30;
         /**
          * Minutes after a rotation during which the old refresh token may be replayed
-         * (lost response / concurrent refresh) without revoking every session. 0 disables.
+         * (lost response / concurrent refresh) without revoking that login. 0 disables.
          */
         private long reuseGraceMinutes = 10;
         /** Retain expired and revoked refresh-token rows for audit before cleanup. */

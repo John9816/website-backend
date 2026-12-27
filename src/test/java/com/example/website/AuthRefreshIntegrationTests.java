@@ -111,10 +111,13 @@ class AuthRefreshIntegrationTests {
     }
 
     @Test
-    void replayOutsideGraceWindowRevokesEverySession() throws Exception {
+    void replayOutsideGraceWindowOnlyRevokesTheAffectedLogin() throws Exception {
         String username = "refresh_user_theft";
         register(username, "secret123");
         String refresh = loginAndExtractRefresh(username, "secret123");
+
+        String app = loginAndExtractRefresh(username, "secret123");
+        assertNotEquals(refresh, app);
 
         MvcResult rotated = mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -122,6 +125,9 @@ class AuthRefreshIntegrationTests {
                 .andExpect(status().isOk())
                 .andReturn();
         String replacement = readJson(rotated).path("data").path("refreshToken").asText();
+
+        String secondBranch = rotate(refresh);
+        String appReplacement = rotate(app);
 
         // Age the rotation past the grace window: the same replay now looks like theft.
         User user = userRepository.findByUsername(username).orElseThrow(AssertionError::new);
@@ -145,9 +151,54 @@ class AuthRefreshIntegrationTests {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
 
-        assertTrue(refreshTokenRepository.findAll().stream()
+        reject(secondBranch);
+        String freshLogin = loginAndExtractRefresh(username, "secret123");
+        reject(replacement); // already revoked, must not cascade to fresh logins
+        rotate(freshLogin);
+        rotate(appReplacement);
+    }
+
+    @Test
+    void oldRowsAreAdoptedAndLogoutCannotBeUndoneByGrace() throws Exception {
+        String username = "refresh_legacy";
+        register(username, "secret123");
+        String first = loginAndExtractRefresh(username, "secret123");
+        String second = rotate(first);
+        User user = userRepository.findByUsername(username).orElseThrow(AssertionError::new);
+        refreshTokenRepository.findAll().stream()
                 .filter(t -> user.getId().equals(t.getUserId()))
-                .allMatch(t -> t.getRevokedAt() != null));
+                .forEach(t -> {
+                    t.setFamilyId(null);
+                    refreshTokenRepository.save(t);
+                });
+        String third = rotate(second);
+        String sibling = rotate(second);
+        mockMvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshBody(third)))
+                .andExpect(status().isOk());
+        reject(sibling);
+        reject(first);
+        reject(second);
+    }
+
+    private String refreshBody(String token) throws Exception {
+        return objectMapper.writeValueAsString(java.util.Collections.singletonMap("refresh_token", token));
+    }
+
+    private String rotate(String token) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshBody(token)))
+                .andExpect(status().isOk()).andReturn();
+        String next = readJson(result).path("data").path("refreshToken").asText();
+        assertFalse(next.isEmpty());
+        return next;
+    }
+
+    private void reject(String token) throws Exception {
+        mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshBody(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid refresh token"));
     }
 
     @Test
@@ -215,6 +266,7 @@ class AuthRefreshIntegrationTests {
         register(username, "secret123");
         String refresh = loginAndExtractRefresh(username, "secret123");
 
+        String app = loginAndExtractRefresh(username, "secret123");
         mockMvc.perform(post("/api/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refresh_token\":\"" + refresh + "\"}"))
@@ -225,6 +277,7 @@ class AuthRefreshIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refresh_token\":\"" + refresh + "\"}"))
                 .andExpect(status().isUnauthorized());
+        rotate(app);
     }
 
     private void register(String username, String password) throws Exception {

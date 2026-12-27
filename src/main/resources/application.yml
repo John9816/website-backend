@@ -94,7 +94,7 @@ app:
     # Refresh token: long-lived opaque token stored hashed in DB
     refresh-expire-days: ${JWT_REFRESH_EXPIRE_DAYS:30}
     # Replay of a just-rotated refresh token inside this window is re-issued instead of
-    # revoking every session of the user. 0 = strict (revoke the whole family).
+    # revoking the affected login. 0 = strict (revoke that login immediately).
     reuse-grace-minutes: ${JWT_REFRESH_REUSE_GRACE_MINUTES:10}
     cleanup-retention-days: ${JWT_REFRESH_CLEANUP_RETENTION_DAYS:7}
     header: Authorization

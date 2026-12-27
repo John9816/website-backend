@@ -50,7 +50,7 @@ public class RefreshTokenService {
      * Rotates refresh: revokes the presented token and issues a replacement.
      * A token replayed shortly after it was rotated (lost response, concurrent refresh from
      * the same client) is re-issued instead of being treated as theft; only replays outside
-     * that grace window revoke every session of the user.
+     * that grace window revoke the affected login family.
      *
      * @return user id and raw replacement token, or null when rotation is rejected
      */
@@ -64,40 +64,64 @@ public class RefreshTokenService {
         LocalDateTime now = LocalDateTime.now();
 
         if (existing == null) {
+            log.warn("refresh rejected reason=unknown");
             return null;
         }
 
         if (existing.getRevokedAt() != null) {
-            if (isReplayWithinGrace(existing, now)) {
-                log.warn("refresh token replayed {}s after rotation, re-issuing instead of "
-                                + "revoking the family (userId={}, tokenId={})",
-                        Duration.between(existing.getRevokedAt(), now).getSeconds(),
+            if (existing.getReplacedByHash() == null) {
+                log.warn("refresh rejected reason=revoked userId={} tokenId={}",
                         existing.getUserId(), existing.getId());
+                return null;
+            }
+            Long family = resolveFamily(existing);
+            if (family == null) {
+                log.warn("refresh rejected reason=missing_successor userId={} tokenId={}",
+                        existing.getUserId(), existing.getId());
+                return null;
+            }
+            if (isReplayWithinGrace(existing, now)) {
+                // A logout, password change or family revocation wins over grace.
+                if (refreshTokenRepository.lockActiveFamily(existing.getUserId(), family, now).isEmpty()) {
+                    log.warn("refresh rejected reason=inactive_family userId={} familyId={}",
+                            existing.getUserId(), family);
+                    return null;
+                }
+                log.warn("refresh replay within grace userId={} tokenId={} familyId={}",
+                        existing.getUserId(), existing.getId(), family);
                 return issueReplacement(existing, now);
             }
-            // Reuse of a long-revoked token → treat as theft, kill the family.
-            refreshTokenRepository.revokeAllActiveForUser(existing.getUserId(), now);
+            int count = refreshTokenRepository.revokeFamily(existing.getUserId(), family, now);
+            log.warn("refresh replay outside grace userId={} tokenId={} familyId={} ageSeconds={} revoked={}",
+                    existing.getUserId(), existing.getId(), family,
+                    Duration.between(existing.getRevokedAt(), now).getSeconds(), count);
             return null;
         }
-        if (existing.getExpiresAt() == null || !existing.getExpiresAt().isAfter(now)) {
+        if (!existing.isActive(now)) {
             existing.setRevokedAt(now);
-            refreshTokenRepository.save(existing);
+            log.warn("refresh rejected reason=expired userId={} tokenId={}", existing.getUserId(), existing.getId());
             return null;
         }
-
-        String replacementRaw = generateRawToken();
-        String replacementHash = hash(replacementRaw);
-
+        if (existing.getFamilyId() == null) existing.setFamilyId(existing.getId());
         existing.setRevokedAt(now);
-        existing.setReplacedByHash(replacementHash);
-        refreshTokenRepository.save(existing);
+        return issueReplacement(existing, now);
+    }
 
-        RefreshToken next = new RefreshToken();
-        next.setUserId(existing.getUserId());
-        next.setTokenHash(replacementHash);
-        next.setExpiresAt(now.plusDays(props.getJwt().getRefreshExpireDays()));
-        refreshTokenRepository.save(next);
-        return new RotationResult(existing.getUserId(), replacementRaw);
+    // Rows rotated before this deployment have only a forward link. Follow it
+    // under lock and adopt the surviving branch without touching other logins.
+    private Long resolveFamily(RefreshToken original) {
+        RefreshToken current = original;
+        while (current.getFamilyId() == null && current.getReplacedByHash() != null) {
+            RefreshToken next = refreshTokenRepository.findByTokenHashForUpdate(current.getReplacedByHash())
+                    .orElse(null);
+            if (next == null || !original.getUserId().equals(next.getUserId()) || next.getId() <= current.getId()) {
+                return null;
+            }
+            current = next;
+        }
+        if (current.getFamilyId() == null) current.setFamilyId(current.getId());
+        original.setFamilyId(current.getFamilyId());
+        return current.getFamilyId();
     }
 
     /**
@@ -117,7 +141,7 @@ public class RefreshTokenService {
         return !token.getRevokedAt().plusMinutes(graceMinutes).isBefore(now);
     }
 
-    /** Issues a fresh replacement for a token replayed inside the grace window. */
+    /** Preserve the first revocation time across all grace retries. */
     private RotationResult issueReplacement(RefreshToken previous, LocalDateTime now) {
         String raw = generateRawToken();
         String replacementHash = hash(raw);
@@ -126,6 +150,7 @@ public class RefreshTokenService {
 
         RefreshToken next = new RefreshToken();
         next.setUserId(previous.getUserId());
+        next.setFamilyId(previous.getFamilyId());
         next.setTokenHash(replacementHash);
         next.setExpiresAt(now.plusDays(props.getJwt().getRefreshExpireDays()));
         refreshTokenRepository.save(next);
@@ -137,12 +162,14 @@ public class RefreshTokenService {
         if (!StringUtils.hasText(rawToken)) {
             return;
         }
-        refreshTokenRepository.findByTokenHash(hash(rawToken.trim())).ifPresent(token -> {
-            if (token.getRevokedAt() == null) {
-                token.setRevokedAt(LocalDateTime.now());
-                refreshTokenRepository.save(token);
-            }
-        });
+        RefreshToken token = refreshTokenRepository.findByTokenHashForUpdate(hash(rawToken.trim())).orElse(null);
+        if (token == null) return;
+        // A lost response may have left another live replacement for this login.
+        Long family = resolveFamily(token);
+        if (family != null) {
+            int count = refreshTokenRepository.revokeFamily(token.getUserId(), family, LocalDateTime.now());
+            log.info("refresh logout userId={} familyId={} revoked={}", token.getUserId(), family, count);
+        }
     }
 
     @Transactional
@@ -150,7 +177,8 @@ public class RefreshTokenService {
         if (userId == null) {
             return;
         }
-        refreshTokenRepository.revokeAllActiveForUser(userId, LocalDateTime.now());
+        int count = refreshTokenRepository.revokeAllActiveForUser(userId, LocalDateTime.now());
+        log.warn("refresh revoke all userId={} revoked={}", userId, count);
     }
 
     @Scheduled(fixedDelayString = "${JWT_REFRESH_CLEANUP_INTERVAL_MS:86400000}",

@@ -339,6 +339,7 @@
       "fields" : {
         "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
         "expiresAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=expires_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "familyId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=family_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
         "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
         "replacedByHash" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=64, name=replaced_by_hash, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
         "revokedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=revoked_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],

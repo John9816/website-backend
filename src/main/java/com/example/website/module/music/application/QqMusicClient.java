@@ -619,8 +619,97 @@ public class QqMusicClient {
     }
 
     public PlaylistDetailView fetchPlaylistDetail(String disstid, int page, int pageSize) {
-        Map<String, Object> json = fetchPlaylistDetailJson(disstid);
-        return parsePlaylistDetail(json, disstid, page, pageSize);
+        try {
+            Map<String, Object> json = fetchPlaylistDetailJson(disstid);
+            return parsePlaylistDetail(json, disstid, page, pageSize);
+        } catch (MusicBusinessException e) {
+            // Plaza playlists fail the legacy endpoint's privacy check
+            // (subcode 4000 "check privacy error!") without a login session.
+            // The DissInfo module serves the same playlists anonymously.
+            log.warn("QQ playlist detail legacy endpoint failed for {}, trying DissInfo: {}",
+                    disstid, e.getMessage());
+            return fetchPlaylistDetailViaDissInfo(disstid, page, pageSize);
+        }
+    }
+
+    private PlaylistDetailView fetchPlaylistDetailViaDissInfo(String disstid, int page, int pageSize) {
+        long dissId;
+        try {
+            dissId = Long.parseLong(disstid.trim());
+        } catch (RuntimeException e) {
+            throw new MusicBusinessException(MusicErrorCode.UPSTREAM_PLAYLIST_FAILED,
+                    "qq playlist id is not numeric: " + disstid);
+        }
+        Map<String, Object> comm = new LinkedHashMap<>();
+        comm.put("ct", 24);
+        comm.put("cv", 4747474);
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("disstid", dissId);
+        param.put("enc_host_uin", "");
+        param.put("tag", 1);
+        param.put("userinfo", 1);
+        param.put("song_begin", Math.max(0, (page - 1) * pageSize));
+        param.put("song_num", pageSize);
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put("module", "music.srfDissInfo.DissInfo");
+        request.put("method", "CgiGetDiss");
+        request.put("param", param);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("comm", comm);
+        body.put("req_1", request);
+        Map<String, Object> json = musicUPost(body, MusicErrorCode.UPSTREAM_PLAYLIST_FAILED);
+        return parseDissInfoPlaylistDetail(json, disstid, page, pageSize);
+    }
+
+    @SuppressWarnings("unchecked")
+    private PlaylistDetailView parseDissInfoPlaylistDetail(Map<String, Object> json, String reqId,
+                                                           int page, int pageSize) {
+        PlaylistDetailView v = new PlaylistDetailView();
+        v.setId(reqId);
+        v.setSource(MusicSource.QQ);
+        v.setPage(page);
+        v.setPageSize(pageSize);
+        v.setList(Collections.emptyList());
+
+        Map<String, Object> req = asMap(json.get("req_1"));
+        Map<String, Object> data = req == null ? null : asMap(req.get("data"));
+        if (data == null) return v;
+        ensureQqJsonSuccess(data, MusicErrorCode.UPSTREAM_PLAYLIST_FAILED);
+
+        Map<String, Object> dirinfo = asMap(data.get("dirinfo"));
+        if (dirinfo != null) {
+            String id = asString(dirinfo.get("id"));
+            if (id != null && !id.isEmpty()) v.setId(id);
+            v.setName(firstNonEmpty(asString(dirinfo.get("title")), asString(dirinfo.get("dissname"))));
+            v.setCoverUrl(httpsCover(firstNonEmpty(asString(dirinfo.get("picurl")),
+                    asString(dirinfo.get("logo")))));
+            v.setDescription(unescapeHtml(asString(dirinfo.get("desc"))));
+            v.setCreatorName(firstNonEmpty(asString(dirinfo.get("host_nick")),
+                    asString(dirinfo.get("nickname"))));
+            Long playCount = asLongObj(dirinfo.get("listennum"));
+            if (playCount != null) v.setPlayCount(playCount);
+            Object updateTime = dirinfo.get("mtime");
+            if (updateTime == null || "0".equals(asString(updateTime))) updateTime = dirinfo.get("ctime");
+            if (updateTime != null) v.setUpdateTime(asString(updateTime));
+            Integer total = asInt(dirinfo.get("songnum"));
+            if (total == null) total = asInt(data.get("total_song_num"));
+            v.setTotal(total);
+        }
+
+        Object songListObj = data.get("songlist");
+        if (!(songListObj instanceof List)) return v;
+        List<SongSearchItem> out = new ArrayList<>();
+        for (Object item : (List<?>) songListObj) {
+            if (!(item instanceof Map)) continue;
+            try {
+                SongSearchItem si = toSongItem((Map<String, Object>) item);
+                if (si.getId() != null && !si.getId().isEmpty()) out.add(si);
+            } catch (RuntimeException e) {
+                log.warn("QQ playlist song parse skipped: {}", e.getMessage());
+            }
+        }
+        v.setList(out);
+        return v;
     }
 
     public AlbumDetailView fetchAlbumDetail(String albumMid, int page, int pageSize) {
@@ -942,8 +1031,12 @@ public class QqMusicClient {
         List<SongSearchItem> out = new ArrayList<>();
         for (Object item : songs.subList(from, to)) {
             if (!(item instanceof Map)) continue;
-            SongSearchItem si = toSongItem((Map<String, Object>) item);
-            if (si.getId() != null && !si.getId().isEmpty()) out.add(si);
+            try {
+                SongSearchItem si = toSongItem((Map<String, Object>) item);
+                if (si.getId() != null && !si.getId().isEmpty()) out.add(si);
+            } catch (RuntimeException e) {
+                log.warn("QQ playlist song parse skipped: {}", e.getMessage());
+            }
         }
         v.setList(out);
         return v;

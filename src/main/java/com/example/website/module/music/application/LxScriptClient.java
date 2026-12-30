@@ -25,7 +25,13 @@ import java.nio.file.Paths;
 import java.util.concurrent.TimeUnit;
 
 /**
- * LX Music （落雪） custom-source script resolver, last-resort fallback only.
+ * LX Music （落雪） custom-source script resolver.
+ *
+ * <p>Placement is admin-controlled: by default it is the last-resort fallback
+ * after every built-in resolver; with {@code music.lx.primary=true} it runs
+ * first (total script-layer budget {@code music.lx.primaryTimeoutMs},
+ * default 9s across all scripts in rotation)
+ * and any failure/timeout falls back to the existing chain.
  *
  * <p>The script is plain JavaScript using async/await and the lx preload
  * protocol, so it cannot run on Nashorn (no Promise/async) and GraalJS on this
@@ -44,6 +50,11 @@ import java.util.concurrent.TimeUnit;
  *       (default /opt/website/lx-source.js; file, not DB, because sys_config
  *       values are capped at 2000 chars and scripts are tens of KB)</li>
  *   <li>{@code music.lx.nodePath} (default /usr/local/bin/node)</li>
+ *   <li>{@code music.lx.primary} = true/false (default false; true = script
+ *       layer first, set false to switch back to last-resort fallback)</li>
+ *   <li>{@code music.lx.primaryTimeoutMs} total script-layer budget in
+ *       primary mode across all scripts (default 9000, clamped 1000-15000);
+ *       each script gets whatever budget remains</li>
  * </ul>
  * Replacing the script file hot-reloads it (mtime check per resolve).
  */
@@ -54,6 +65,9 @@ public class LxScriptClient {
     public static final String CFG_ENABLED = "music.lx.enabled";
     public static final String CFG_SCRIPT_PATH = "music.lx.scriptPath";
     public static final String CFG_NODE_PATH = "music.lx.nodePath";
+    public static final String CFG_PRIMARY = "music.lx.primary";
+    public static final String CFG_PRIMARY_TIMEOUT_MS = "music.lx.primaryTimeoutMs";
+    public static final long DEFAULT_PRIMARY_TIMEOUT_MS = 9_000L;
     private static final String DEFAULT_SCRIPT_PATH = "/opt/website/lx-source.js";
     private static final String DEFAULT_NODE_PATH = "/usr/local/bin/node";
     private static final long RESOLVE_TIMEOUT_MS = 20_000L;
@@ -76,6 +90,22 @@ public class LxScriptClient {
 
     public boolean isEnabled() {
         return "true".equalsIgnoreCase(configured(CFG_ENABLED, "false"));
+    }
+
+    /** True when the script layer should resolve before the built-in chain. */
+    public boolean isPrimary() {
+        return isEnabled() && "true".equalsIgnoreCase(configured(CFG_PRIMARY, "false"));
+    }
+
+    /** Total script-layer budget for primary mode; slow scripts must not stall playback. */
+    public long primaryTimeoutMs() {
+        try {
+            long v = Long.parseLong(configured(CFG_PRIMARY_TIMEOUT_MS,
+                    String.valueOf(DEFAULT_PRIMARY_TIMEOUT_MS)));
+            return Math.max(1_000L, Math.min(15_000L, v));
+        } catch (NumberFormatException ex) {
+            return DEFAULT_PRIMARY_TIMEOUT_MS;
+        }
     }
 
     private String configured(String key, String fallback) {
@@ -101,19 +131,41 @@ public class LxScriptClient {
      * this is a fallback layer and must never break the main chain.
      */
     public PlayInfo resolve(MusicSource source, String sid, MusicQuality quality, SongSearchItem meta) {
+        return resolve(source, sid, quality, meta, RESOLVE_TIMEOUT_MS, false);
+    }
+
+    /**
+     * @param timeoutMs   script timeout budget
+     * @param totalBudget true in primary mode: timeoutMs caps the whole script
+     *                    layer across all scripts in rotation (each script
+     *                    gets the remaining budget), so a fast-script failure
+     *                    plus a slow script can never stack up and stall
+     *                    playback before falling back. False in last-resort
+     *                    mode: timeoutMs applies per script.
+     */
+    public PlayInfo resolve(MusicSource source, String sid, MusicQuality quality,
+                            SongSearchItem meta, long timeoutMs, boolean totalBudget) {
         String lx = lxSource(source);
         if (lx == null || !isEnabled()) return null;
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
         // scriptPath may list several scripts comma-separated: tried in order
         // until one returns a URL (fast script first, slow all-source script last).
         for (String scriptPath : configured(CFG_SCRIPT_PATH, DEFAULT_SCRIPT_PATH).split(",")) {
-            PlayInfo info = resolveWith(scriptPath.trim(), source, lx, sid, quality, meta);
+            long scriptTimeoutMs = timeoutMs;
+            if (totalBudget) {
+                scriptTimeoutMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
+                if (scriptTimeoutMs < 1_000L) break;
+            }
+            PlayInfo info = resolveWith(scriptPath.trim(), source, lx, sid, quality, meta, scriptTimeoutMs);
             if (info != null) return info;
         }
         return null;
     }
 
     private PlayInfo resolveWith(String scriptPath, MusicSource source, String lx,
-                                 String sid, MusicQuality quality, SongSearchItem meta) {
+                                 String sid, MusicQuality quality, SongSearchItem meta,
+                                 long timeoutMs) {
+        long startedNanos = System.nanoTime();
         synchronized (lock) {
             try {
                 ensureWorker(scriptPath);
@@ -133,8 +185,8 @@ public class LxScriptClient {
                 req.put("source", lx);
                 req.put("type", quality.getValue());
                 req.set("musicInfo", musicInfo);
-                req.put("timeoutMs", RESOLVE_TIMEOUT_MS);
-                JsonNode data = call(req, RESOLVE_TIMEOUT_MS + 2_000L);
+                req.put("timeoutMs", timeoutMs);
+                JsonNode data = call(req, timeoutMs + 2_000L);
                 String url = data.path("data").path("url").asText(null);
                 if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return null;
                 PlayInfo info = new PlayInfo();
@@ -145,10 +197,14 @@ public class LxScriptClient {
                 info.setLyricMatch("exact");
                 info.setPlayUrl(url);
                 info.setActualQuality(data.path("data").path("type").asText(quality.getValue()));
-                log.info("LX script resolver success source={} id={} quality={}", source.getValue(), sid, quality.getValue());
+                log.info("LX script resolver success source={} id={} quality={} elapsedMs={}",
+                        source.getValue(), sid, quality.getValue(),
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos));
                 return info;
             } catch (Exception ex) {
-                log.warn("LX script resolver failed source={} id={}: {}", source.getValue(), sid, ex.getMessage());
+                log.warn("LX script resolver failed source={} id={} elapsedMs={}: {}",
+                        source.getValue(), sid,
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos), ex.getMessage());
                 killWorker();
                 return null;
             }

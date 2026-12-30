@@ -124,12 +124,25 @@ public class MusicPlaybackService {
         String sid = requireId(id);
         boolean dlPrimary = "dl74520".equalsIgnoreCase(
                 configuredValue(CFG_RESOLVER_PRIMARY, DEFAULT_RESOLVER_PRIMARY));
+        // LX script layer first when music.lx.primary=true (Qishui exempt);
+        // separate cache namespace so switching modes never serves the other
+        // mode's cached URL.
+        boolean lxPrimary = source != MusicSource.QISHUI
+                && lxScript != null && lxScript.isPrimary();
         String key = "music:play:" + source.getValue() + ":" + sid + ":" + quality.getCacheValue()
-                + (dlPrimary ? ":dl74520" : "");
+                + (lxPrimary ? ":lx" : dlPrimary ? ":dl74520" : "");
 
+        long lxBudgetSec = 0L;
+        if (lxPrimary) {
+            // primaryTimeoutMs caps the whole script layer; plus metadata
+            // wait. The built-in chain still gets its own budget after.
+            lxBudgetSec = lxScript.primaryTimeoutMs() / 1000L + 5L;
+        } else if (lxScript != null && lxScript.isEnabled()) {
+            lxBudgetSec = 30L;
+        }
         long requestBudgetSec = PLAY_REQUEST_BUDGET_SEC
                 + (dl74520 != null && dl74520.isEnabled() ? 5L : 0L)
-                + (lxScript != null && lxScript.isEnabled() ? 30L : 0L);
+                + lxBudgetSec;
         try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(requestBudgetSec, TimeUnit.SECONDS)) {
             PlayInfo cached = cache.get(key, PlayInfo.class);
             if (cached != null && acceptCachedPlayInfo(key, source, sid, cached)) {
@@ -160,7 +173,7 @@ public class MusicPlaybackService {
                                 return response;
                             }
                             try (MusicLoadGuard.Lease lease = playLoad.acquire(source)) {
-                                return resolvePlay(source, quality, sid, key, dlPrimary);
+                                return resolvePlay(source, quality, sid, key, dlPrimary, lxPrimary);
                             }
                         },
                         MusicRequestBudget.remainingNanos(), TimeUnit.NANOSECONDS);
@@ -196,7 +209,28 @@ public class MusicPlaybackService {
                                  PlaybackQualityRequest quality,
                                  String sid,
                                  String key,
-                                 boolean dlPrimary) {
+                                 boolean dlPrimary,
+                                 boolean lxPrimary) {
+        if (lxPrimary) {
+            long lxBudgetMs = lxScript.primaryTimeoutMs();
+            long lxDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
+                    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(lxBudgetMs + 3_000L));
+            SongMetaLookup lxMeta = new SongMetaLookup(source, sid);
+            try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(lxDeadlineNanos)) {
+                lxMeta.start(lxDeadlineNanos);
+                // Short metadata wait: scripts mainly need the songmid; never
+                // let a slow catalog lookup eat the script budget.
+                PlayInfo info = tryLxScript(source, sid, quality, lxMeta, lxBudgetMs, 2_000L, true);
+                if (info != null) {
+                    cachePlayInfo(key, info);
+                    return info;
+                }
+            } finally {
+                lxMeta.cancel();
+            }
+            log.info("LX primary failed/timed out for {}/{}, falling back to built-in chain",
+                    source.getValue(), sid);
+        }
         if (dlPrimary && source != MusicSource.QISHUI && dl74520 != null && dl74520.isEnabled()) {
             long dlDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(5L));
@@ -313,9 +347,11 @@ public class MusicPlaybackService {
         } finally {
             meta.cancel();
         }
-        // LX custom-source script: slowest layer (community script, ~10s),
-        // only after every built-in resolver and dl74520 have failed.
-        PlayInfo lxFallback = tryLxScriptFallback(source, sid, quality, meta);
+        // LX custom-source script as last resort (skipped in primary mode,
+        // where it already ran first): only after every built-in resolver
+        // and dl74520 have failed.
+        PlayInfo lxFallback = lxPrimary ? null
+                : tryLxScript(source, sid, quality, meta, 20_000L, -1L, false);
         if (lxFallback != null) {
             cachePlayInfo(key, lxFallback);
             return lxFallback;
@@ -354,11 +390,14 @@ public class MusicPlaybackService {
         }
     }
 
-    private PlayInfo tryLxScriptFallback(MusicSource source, String sid,
-                                         PlaybackQualityRequest quality, SongMetaLookup meta) {
+    private PlayInfo tryLxScript(MusicSource source, String sid,
+                                 PlaybackQualityRequest quality, SongMetaLookup meta,
+                                 long timeoutMs, long metaWaitMs, boolean totalBudget) {
         if (lxScript == null || !lxScript.isEnabled() || source == MusicSource.QISHUI) return null;
         try {
-            PlayInfo info = lxScript.resolve(source, sid, quality.getLegacyQuality(), meta.get());
+            SongSearchItem metadata = metaWaitMs < 0L ? meta.get() : meta.get(metaWaitMs);
+            PlayInfo info = lxScript.resolve(source, sid, quality.getLegacyQuality(),
+                    metadata, timeoutMs, totalBudget);
             if (info != null) {
                 info.setRequestedQuality(quality.getRequestedValue());
                 fillMissingMetadata(info, meta.getIfReady());

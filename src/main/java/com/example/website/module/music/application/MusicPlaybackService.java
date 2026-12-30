@@ -76,6 +76,8 @@ public class MusicPlaybackService {
     private TuneFreeV1PlayClient v1Play;
     @Autowired(required = false)
     private Dl74520Client dl74520;
+    @Autowired(required = false)
+    private LxScriptClient lxScript;
     private final PlayUrlVerifier playUrlVerifier;
     private final Executor musicResolverExecutor;
     private final long hedgeDelayMillis;
@@ -126,7 +128,8 @@ public class MusicPlaybackService {
                 + (dlPrimary ? ":dl74520" : "");
 
         long requestBudgetSec = PLAY_REQUEST_BUDGET_SEC
-                + (dl74520 != null && dl74520.isEnabled() ? 5L : 0L);
+                + (dl74520 != null && dl74520.isEnabled() ? 5L : 0L)
+                + (lxScript != null && lxScript.isEnabled() ? 30L : 0L);
         try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(requestBudgetSec, TimeUnit.SECONDS)) {
             PlayInfo cached = cache.get(key, PlayInfo.class);
             if (cached != null && acceptCachedPlayInfo(key, source, sid, cached)) {
@@ -310,6 +313,13 @@ public class MusicPlaybackService {
         } finally {
             meta.cancel();
         }
+        // LX custom-source script: slowest layer (community script, ~10s),
+        // only after every built-in resolver and dl74520 have failed.
+        PlayInfo lxFallback = tryLxScriptFallback(source, sid, quality, meta);
+        if (lxFallback != null) {
+            cachePlayInfo(key, lxFallback);
+            return lxFallback;
+        }
         if (terminalError != null) throw terminalError;
 
         for (PlayResolver resolver : resolvers) {
@@ -337,6 +347,21 @@ public class MusicPlaybackService {
             if (info != null) {
                 info.setRequestedQuality(quality.getRequestedValue());
                 fillMissingMetadata(info, metadata);
+            }
+            return info;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private PlayInfo tryLxScriptFallback(MusicSource source, String sid,
+                                         PlaybackQualityRequest quality, SongMetaLookup meta) {
+        if (lxScript == null || !lxScript.isEnabled() || source == MusicSource.QISHUI) return null;
+        try {
+            PlayInfo info = lxScript.resolve(source, sid, quality.getLegacyQuality(), meta.get());
+            if (info != null) {
+                info.setRequestedQuality(quality.getRequestedValue());
+                fillMissingMetadata(info, meta.getIfReady());
             }
             return info;
         } catch (RuntimeException ignored) {

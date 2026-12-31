@@ -129,7 +129,9 @@ public class MusicPlaybackService {
         // LX script layer first when music.lx.primary=true (Qishui exempt);
         // separate cache namespace so switching modes never serves the other
         // mode's cached URL.
-        boolean lxPrimary = source != MusicSource.QISHUI
+        // NetEase excluded: both scripts fail/slow there (HYW ~6s fail, then
+        // budget timeout), so primary mode only added ~9s before fallback.
+        boolean lxPrimary = source != MusicSource.QISHUI && source != MusicSource.NETEASE
                 && lxScript != null && lxScript.isPrimary();
         String key = "music:play:" + source.getValue() + ":" + sid + ":" + quality.getCacheValue()
                 + (lxPrimary ? ":lx" : dlPrimary ? ":dl74520" : "");
@@ -214,25 +216,73 @@ public class MusicPlaybackService {
                                  boolean dlPrimary,
                                  boolean lxPrimary) {
         if (lxPrimary) {
-            long lxBudgetMs = lxScript.primaryTimeoutMs();
+            // Hedge race: script upstream takes 0.6-2.9s serially (single
+            // Node worker, prefetch queues ahead of real plays). Give it an
+            // 800ms head start, then race the built-in chain; first success
+            // wins. Metadata is not awaited (scripts need the songmid;
+            // catalog lookup added ~270ms to every play).
+            long lxBudgetMs = Math.min(lxScript.primaryTimeoutMs(), 4_000L);
             long lxDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
                     System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(lxBudgetMs + 3_000L));
             SongMetaLookup lxMeta = new SongMetaLookup(source, sid);
-            try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(lxDeadlineNanos)) {
-                lxMeta.start(lxDeadlineNanos);
-                // Short metadata wait: scripts mainly need the songmid; never
-                // let a slow catalog lookup eat the script budget.
-                PlayInfo info = tryLxScript(source, sid, quality, lxMeta, lxBudgetMs, 2_000L, true);
+            lxMeta.start(lxDeadlineNanos);
+            java.util.concurrent.FutureTask<PlayInfo> lxTask = new java.util.concurrent.FutureTask<>(() -> {
+                try (MusicRequestBudget.Scope ignored = MusicRequestBudget.useDeadline(lxDeadlineNanos)) {
+                    return tryLxScript(source, sid, quality, lxMeta, lxBudgetMs, 0L, true);
+                }
+            });
+            try {
+                musicResolverExecutor.execute(lxTask);
+            } catch (RejectedExecutionException ex) {
+                lxMeta.cancel();
+                return resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
+            }
+            try {
+                PlayInfo info = lxTask.get(800L, TimeUnit.MILLISECONDS);
                 if (info != null) {
                     cachePlayInfo(key, info);
+                    lxMeta.cancel();
                     return info;
                 }
-            } finally {
                 lxMeta.cancel();
+                return resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
+            } catch (java.util.concurrent.TimeoutException hedge) {
+                try {
+                    PlayInfo info = resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
+                    lxMeta.cancel();
+                    return info;
+                } catch (RuntimeException builtInError) {
+                    try {
+                        PlayInfo info = lxTask.get(Math.max(1L, lxBudgetMs - 800L), TimeUnit.MILLISECONDS);
+                        if (info != null) {
+                            cachePlayInfo(key, info);
+                            return info;
+                        }
+                    } catch (Exception ignored) {
+                        // fall through to built-in error
+                    } finally {
+                        lxMeta.cancel();
+                    }
+                    throw builtInError;
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                lxMeta.cancel();
+                return resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
+            } catch (ExecutionException ex) {
+                lxMeta.cancel();
+                return resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
             }
-            log.info("LX primary failed/timed out for {}/{}, falling back to built-in chain",
-                    source.getValue(), sid);
         }
+        return resolveBuiltIn(source, quality, sid, key, dlPrimary, lxPrimary);
+    }
+
+    private PlayInfo resolveBuiltIn(MusicSource source,
+                                    PlaybackQualityRequest quality,
+                                    String sid,
+                                    String key,
+                                    boolean dlPrimary,
+                                    boolean lxPrimary) {
         if (dlPrimary && source != MusicSource.QISHUI && dl74520 != null && dl74520.isEnabled()) {
             long dlDeadlineNanos = Math.min(MusicRequestBudget.deadlineNanos(),
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(5L));

@@ -114,6 +114,7 @@ final class KuwoCoverResolver implements AutoCloseable {
                     Math.max(0, lookup.deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
             workers.execute(lookup.task);
         } catch (RuntimeException ex) {
+            // Both request setup and executor failures must release waiting callers.
             finish(lookup, null, ex instanceof RejectedExecutionException ? "rejected" : "failure", true);
         }
         return lookup.result;

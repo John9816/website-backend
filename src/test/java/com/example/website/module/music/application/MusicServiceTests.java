@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.Arrays;
@@ -31,6 +32,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -70,7 +72,15 @@ class MusicServiceTests {
     @Mock
     private SysConfigService configService;
 
+    @Mock
+    private TuneFreeV1PlayClient v1Play;
+
     private MusicService musicService;
+
+    private void enableV1Gateway() {
+        Object playback = ReflectionTestUtils.getField(musicService, "playbackService");
+        ReflectionTestUtils.setField(playback, "v1Play", v1Play);
+    }
 
     @BeforeEach
     void setUp() {
@@ -135,8 +145,6 @@ class MusicServiceTests {
         fallback.setActualQuality("320k");
         fallback.setLyric(new LyricInfo("[00:00.00]line-one", null));
 
-        when(tfPay.play(MusicSource.QQ, "song-mid", MusicQuality.K128))
-                .thenThrow(new MusicBusinessException(MusicErrorCode.MISSING_UPSTREAM_TOKEN, "token missing"));
         when(qq.fetchSongInfo("song-mid")).thenReturn(meta);
         when(qqTextFallback.fetchSongUrl("song-mid", MusicQuality.K128, meta)).thenReturn(fallback);
         when(qq.fetchLyrics("song-mid")).thenReturn(new LyricInfo("[00:00.00]official-line", null));
@@ -192,22 +200,19 @@ class MusicServiceTests {
     }
 
     @Test
-    void kuwoLyricFallsBackToTuneFreeWhenOfficialEndpointFails() {
-        PlayInfo fallback = new PlayInfo();
-        fallback.setLyric(new LyricInfo("[00:00.00]fallback-kuwo", null));
+    void kuwoLyricPropagatesOfficialErrorWithoutRetiredTuneFreeFallback() {
         when(kuwo.fetchLyrics("631473518"))
                 .thenThrow(new MusicBusinessException(MusicErrorCode.UPSTREAM_LYRIC_FAILED, "kuwo failed"));
-        when(tfPay.play(MusicSource.KUWO, "631473518", MusicQuality.FLAC)).thenReturn(fallback);
 
-        LyricView lyric = musicService.lyric("kuwo", "631473518");
+        MusicBusinessException failure = assertThrows(MusicBusinessException.class,
+                () -> musicService.lyric("kuwo", "631473518"));
 
-        assertEquals("[00:00.00]fallback-kuwo", lyric.getLineLyrics());
-        assertEquals("tunefree", lyric.getProvider());
-        assertFalse(lyric.getOfficial());
+        assertEquals(MusicErrorCode.UPSTREAM_LYRIC_FAILED, failure.getErrorCode());
+        verify(tfPay, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
     }
 
     @Test
-    void playFallsBackToQqTextResolverWhenPrimaryQqUrlFailsProbe() {
+    void playFallsBackToQqTextResolverWhenPrimaryQqUrlIsEmpty() {
         SongSearchItem meta = song("song-mid", "track-three", "artist-three");
 
         PlayInfo primary = new PlayInfo();
@@ -216,7 +221,7 @@ class MusicServiceTests {
         primary.setActualSource(MusicSource.QQ);
         primary.setName("track-three");
         primary.setArtist("artist-three");
-        primary.setPlayUrl("http://wx.music.tc.qq.com/M500songmid.mp3?vkey=bad");
+        primary.setPlayUrl("");
         primary.setActualQuality("128k");
 
         PlayInfo fallback = new PlayInfo();
@@ -228,8 +233,8 @@ class MusicServiceTests {
         fallback.setPlayUrl("https://cdn.cyapi.top/fallback-song.mid");
         fallback.setActualQuality("320k");
 
-        when(tfPay.play(MusicSource.QQ, "song-mid", MusicQuality.K128)).thenReturn(primary);
-        when(playUrlVerifier.isPlayable(primary.getPlayUrl())).thenReturn(false);
+        when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER)).thenReturn(Optional.of("primary,qq_text"));
+        doReturn(primary).when(qq).resolvePlay("song-mid", MusicQuality.K128);
         when(qq.fetchSongInfo("song-mid")).thenReturn(meta);
         when(qqTextFallback.fetchSongUrl("song-mid", MusicQuality.K128, meta)).thenReturn(fallback);
 
@@ -238,11 +243,12 @@ class MusicServiceTests {
         assertEquals("https://cdn.cyapi.top/fallback-song.mid", play.getPlayUrl());
         assertEquals("128k", play.getRequestedQuality());
         assertEquals("320k", play.getActualQuality());
+        verify(qq).resolvePlay("song-mid", MusicQuality.K128);
         verify(chkszNetease, never()).resolve(anyString(), any(NeteasePlaybackQuality.class));
     }
 
     @Test
-    void qqDefaultsToXunhuisiHighQualityBeforeTuneFree() {
+    void qqDefaultsToXunhuisiHighQualityWithoutV1Gateway() {
         PlayInfo primary = new PlayInfo();
         primary.setId("song-mid");
         primary.setSource(MusicSource.QQ);
@@ -250,7 +256,6 @@ class MusicServiceTests {
         primary.setPlayUrl("https://isure6.stream.qqmusic.qq.com/C600song-mid.m4a?vkey=test");
         primary.setActualQuality("320k");
         doReturn(primary).when(qq).resolvePlay("song-mid", MusicQuality.K320);
-        when(playUrlVerifier.isPlayable(primary.getPlayUrl())).thenReturn(true);
 
         PlayInfo play = musicService.play("qq", "song-mid", null);
 
@@ -280,23 +285,21 @@ class MusicServiceTests {
     }
 
     @Test
-    void neteaseFallsBackToMappedTuneFreeQualityWhenChkszFails() {
-        when(chkszNetease.resolve("2034742057", NeteasePlaybackQuality.HIRES))
-                .thenThrow(new MusicBusinessException(MusicErrorCode.UPSTREAM_PLAY_FAILED, "chksz unavailable"));
-        PlayInfo fallback = new PlayInfo();
-        fallback.setId("2034742057");
-        fallback.setSource(MusicSource.NETEASE);
-        fallback.setActualSource(MusicSource.NETEASE);
-        fallback.setPlayUrl("https://cdn.example.com/fallback.flac");
+    void neteaseMapsHiresToV1QualityAndFallsBackToChkszWhenV1Fails() {
+        enableV1Gateway();
+        when(v1Play.play(MusicSource.NETEASE, "2034742057", MusicQuality.FLAC24))
+                .thenThrow(new MusicBusinessException(MusicErrorCode.UPSTREAM_PLAY_FAILED, "v1 unavailable"));
+        PlayInfo fallback = playInfo(MusicSource.NETEASE, "2034742057", "https://cdn.example.com/fallback.flac");
         fallback.setActualQuality("flac24bit");
-        when(tfPay.play(MusicSource.NETEASE, "2034742057", MusicQuality.FLAC24)).thenReturn(fallback);
+        when(chkszNetease.resolve("2034742057", NeteasePlaybackQuality.HIRES)).thenReturn(fallback);
 
         PlayInfo play = musicService.play("netease", "2034742057", "hires");
 
-        assertEquals("https://cdn.example.com/fallback.flac", play.getPlayUrl());
+        assertEquals(fallback.getPlayUrl(), play.getPlayUrl());
         assertEquals("hires", play.getRequestedQuality());
         assertEquals("flac24bit", play.getActualQuality());
-        verify(tfPay).play(MusicSource.NETEASE, "2034742057", MusicQuality.FLAC24);
+        verify(v1Play).play(MusicSource.NETEASE, "2034742057", MusicQuality.FLAC24);
+        verify(chkszNetease).resolve("2034742057", NeteasePlaybackQuality.HIRES);
     }
 
     @Test
@@ -370,38 +373,27 @@ class MusicServiceTests {
     }
 
     @Test
-    void playInvalidatesCachedQqUrlBeforeReturningIt() {
-        MusicCache cache = new MusicCache();
+    void playReusesQqUrlUntilCacheExpiryThenResolvesAgain() {
+        AtomicLong clock = new AtomicLong(1_000L);
+        MusicCache cache = new MusicCache(new com.example.website.config.PerformanceMetrics(), clock::get);
         musicService = MusicTestServices.create(cache, configService, qq, netease, kuwo,
                 chkszNetease, tfPay, qqTextFallback, playUrlVerifier);
-
-        PlayInfo cached = new PlayInfo();
-        cached.setId("song-mid");
-        cached.setSource(MusicSource.QQ);
-        cached.setActualSource(MusicSource.QQ);
-        cached.setName("cached-track");
-        cached.setArtist("cached-artist");
-        cached.setPlayUrl("http://wx.music.tc.qq.com/M500cached.mp3?vkey=stale");
-        cached.setActualQuality("128k");
+        PlayInfo cached = playInfo(MusicSource.QQ, "song-mid", "https://wx.music.tc.qq.com/M500cached.mp3");
         cache.put("music:play:qq:song-mid:128k", cached, 60);
+        PlayInfo fresh = playInfo(MusicSource.QQ, "song-mid", "https://cdn.example.com/fresh.mp3");
+        doReturn(fresh).when(qq).resolvePlay("song-mid", MusicQuality.K128);
 
-        PlayInfo fresh = new PlayInfo();
-        fresh.setId("song-mid");
-        fresh.setSource(MusicSource.QQ);
-        fresh.setActualSource(MusicSource.QQ);
-        fresh.setName("fresh-track");
-        fresh.setArtist("fresh-artist");
-        fresh.setPlayUrl("https://cdn.cyapi.top/fresh-song.mid");
-        fresh.setActualQuality("128k");
+        PlayInfo hit = musicService.play("qq", "song-mid", "128k");
+        assertEquals(cached.getPlayUrl(), hit.getPlayUrl());
+        assertTrue(hit.getFromCache());
+        verify(qq, never()).resolvePlay(anyString(), any(MusicQuality.class));
 
-        when(playUrlVerifier.isPlayable(cached.getPlayUrl())).thenReturn(false);
-        when(tfPay.play(MusicSource.QQ, "song-mid", MusicQuality.K128)).thenReturn(fresh);
-
+        clock.addAndGet(60_001L);
         PlayInfo play = musicService.play("qq", "song-mid", "128k");
-
-        assertEquals("https://cdn.cyapi.top/fresh-song.mid", play.getPlayUrl());
+        assertEquals(fresh.getPlayUrl(), play.getPlayUrl());
         assertEquals("128k", play.getRequestedQuality());
         assertFalse(Boolean.TRUE.equals(play.getFromCache()));
+        verify(qq).resolvePlay("song-mid", MusicQuality.K128);
     }
 
     @Test
@@ -417,7 +409,6 @@ class MusicServiceTests {
         cached.setPlayUrl("https://isure6.stream.qqmusic.qq.com/C600song-mid.m4a?vkey=test");
         cached.setActualQuality("320k");
         cache.put("music:play:qq:song-mid:flac", cached, 60);
-        when(playUrlVerifier.isPlayable(cached.getPlayUrl())).thenReturn(true);
 
         PlayInfo play = musicService.play("qq", "song-mid", "flac");
 
@@ -446,11 +437,12 @@ class MusicServiceTests {
 
     @Test
     void nullTuneFreeResultIsReportedAsNoPlayableUrl() {
+        enableV1Gateway();
         when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER))
                 .thenReturn(Optional.of("primary"));
-        doReturn(null).when(tfPay).play(MusicSource.QQ, "song-mid", MusicQuality.K128);
+        doReturn(null).when(v1Play).play(MusicSource.QQ, "song-mid", MusicQuality.K128);
 
-        MusicBusinessException error = org.junit.jupiter.api.Assertions.assertThrows(
+        MusicBusinessException error = assertThrows(
                 MusicBusinessException.class,
                 () -> musicService.play("qq", "song-mid", "128k"));
 
@@ -459,6 +451,7 @@ class MusicServiceTests {
 
     @Test
     void configuredCrossSourceOrderSelectsFirstConfiguredMatch() {
+        enableV1Gateway();
         when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER))
                 .thenReturn(Optional.of("cross_source"));
         when(configService.getValue(MusicService.CFG_CROSS_SOURCE_ORDER))
@@ -469,7 +462,7 @@ class MusicServiceTests {
         SongSearchItem hit = song("kuwo-id", "same song", "same artist");
         when(kuwo.search("same song same artist", 1, 3)).thenReturn(Arrays.asList(wrongArtist, hit));
         PlayInfo fallback = playInfo(MusicSource.KUWO, "kuwo-id", "https://cdn.example.com/kuwo.flac");
-        when(tfPay.play(MusicSource.KUWO, "kuwo-id", MusicQuality.FLAC)).thenReturn(fallback);
+        when(v1Play.play(MusicSource.KUWO, "kuwo-id", MusicQuality.FLAC)).thenReturn(fallback);
 
         PlayInfo result = musicService.play("netease", "netease-id", "lossless");
 
@@ -480,6 +473,7 @@ class MusicServiceTests {
 
     @Test
     void crossSourcePreservesActualRecordingIdentityInResponseAndCache() {
+        enableV1Gateway();
         when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER)).thenReturn(Optional.of("cross_source"));
         when(configService.getValue(MusicService.CFG_CROSS_SOURCE_ORDER)).thenReturn(Optional.of("kuwo"));
         SongSearchItem original = song("original", "晴天", "周杰伦");
@@ -488,11 +482,12 @@ class MusicServiceTests {
         match.setDurationSec(270);
         when(netease.fetchSongInfo("original")).thenReturn(original);
         when(kuwo.search("晴天 周杰伦", 1, 3)).thenReturn(Collections.singletonList(match));
-        when(tfPay.play(MusicSource.KUWO, "228908", MusicQuality.FLAC))
+        when(v1Play.play(MusicSource.KUWO, "228908", MusicQuality.FLAC))
                 .thenReturn(playInfo(MusicSource.KUWO, "228908", "https://cdn.example.com/match.flac"));
         for (int i = 0; i < 2; i++) {
             PlayInfo result = musicService.play("netease", "original", "lossless");
             com.fasterxml.jackson.databind.JsonNode json = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(result);
+            assertEquals(i == 1, Boolean.TRUE.equals(result.getFromCache()));
             assertEquals("original", result.getId());
             assertEquals(MusicSource.NETEASE, result.getSource());
             assertEquals("228908", json.path("actualId").asText());
@@ -502,6 +497,7 @@ class MusicServiceTests {
 
     @Test
     void crossSourceRejectsDifferentRecordingVersionsAndDurations() {
+        enableV1Gateway();
         when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER)).thenReturn(Optional.of("cross_source"));
         when(configService.getValue(MusicService.CFG_CROSS_SOURCE_ORDER)).thenReturn(Optional.of("kuwo"));
         SongSearchItem original = song("original", "晴天", "周杰伦");
@@ -511,12 +507,10 @@ class MusicServiceTests {
             SongSearchItem wrong = song("wrong", title, "周杰伦");
             wrong.setDurationSec(title.equals("晴天") ? 320 : 269);
             when(kuwo.search("晴天 周杰伦", 1, 3)).thenReturn(Collections.singletonList(wrong));
-            lenient().when(tfPay.play(MusicSource.KUWO, "wrong", MusicQuality.FLAC))
-                    .thenReturn(playInfo(MusicSource.KUWO, "wrong", "https://cdn.example.com/wrong.flac"));
-            org.junit.jupiter.api.Assertions.assertThrows(MusicBusinessException.class,
+            assertThrows(MusicBusinessException.class,
                     () -> musicService.play("netease", "original", "lossless"), title);
         }
-        verify(tfPay, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
+        verify(v1Play, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
     }
 
     @Test
@@ -534,6 +528,7 @@ class MusicServiceTests {
 
     @Test
     void crossSourceDoesNotAcceptTitleOnlyOrFirstResultMatch() {
+        enableV1Gateway();
         when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER))
                 .thenReturn(Optional.of("cross_source"));
         when(configService.getValue(MusicService.CFG_CROSS_SOURCE_ORDER))
@@ -544,10 +539,10 @@ class MusicServiceTests {
                 song("wrong-artist", "same song", "different artist"),
                 song("wrong-title", "another song", "right artist")));
 
-        org.junit.jupiter.api.Assertions.assertThrows(MusicBusinessException.class,
+        assertThrows(MusicBusinessException.class,
                 () -> musicService.play("netease", "netease-id", "lossless"));
 
-        verify(tfPay, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
+        verify(v1Play, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
     }
 
     @Test
@@ -588,7 +583,7 @@ class MusicServiceTests {
         musicService = MusicTestServices.create(new MusicCache(), configService, qq, netease, kuwo,
                 chkszNetease, tfPay, qqTextFallback, playUrlVerifier,
                 task -> { throw new java.util.concurrent.RejectedExecutionException("full"); }, 50);
-        MusicBusinessException error = org.junit.jupiter.api.Assertions.assertThrows(MusicBusinessException.class,
+        MusicBusinessException error = assertThrows(MusicBusinessException.class,
                 () -> musicService.play("qq", "mid", "128k"));
         assertEquals(503, error.getErrorCode().getHttpStatus().value());
     }
@@ -637,6 +632,8 @@ class MusicServiceTests {
         CountDownLatch primaryStarted = new CountDownLatch(1);
         CountDownLatch primaryInterrupted = new CountDownLatch(1);
         try {
+            when(configService.getValue(MusicService.CFG_PLAY_RESOLVER_ORDER))
+                    .thenReturn(Optional.of("primary,cross_source"));
             when(configService.getValue(MusicService.CFG_CROSS_SOURCE_ORDER))
                     .thenReturn(Optional.of("kuwo"));
             doAnswer(invocation -> {
@@ -657,10 +654,13 @@ class MusicServiceTests {
             when(kuwo.search("hedged song hedged artist", 1, 3))
                     .thenReturn(Collections.singletonList(match));
             PlayInfo fallback = playInfo(MusicSource.KUWO, "kuwo-id", "https://cdn.example.com/fast.mp3");
-            when(tfPay.play(MusicSource.KUWO, "kuwo-id", MusicQuality.K320)).thenReturn(fallback);
+            when(v1Play.play(MusicSource.NETEASE, "netease-id", MusicQuality.K320))
+                    .thenThrow(new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL, "v1 unavailable"));
+            when(v1Play.play(MusicSource.KUWO, "kuwo-id", MusicQuality.K320)).thenReturn(fallback);
 
             musicService = MusicTestServices.create(new MusicCache(), configService, qq, netease, kuwo,
                     chkszNetease, tfPay, qqTextFallback, playUrlVerifier, executor, 1_200L);
+            enableV1Gateway();
 
             long started = System.nanoTime();
             PlayInfo result = musicService.play("netease", "netease-id", "320k");

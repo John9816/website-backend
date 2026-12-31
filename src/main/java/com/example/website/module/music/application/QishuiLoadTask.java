@@ -59,6 +59,7 @@ final class QishuiLoadTask implements Runnable {
             ParseResult parsed = playback.parseWithRetry(trackId, quality);
             streamInto(parsed, started, System.currentTimeMillis());
         } catch (Exception e) {
+            // Wake all waiting readers on any failure during parsing, download or decryption.
             fail(e);
         }
     }
@@ -202,7 +203,7 @@ final class QishuiLoadTask implements Runnable {
             try {
                 Files.deleteIfExists(staging);
             } catch (IOException ignored) {
-                // best effort
+                // A cleanup failure must not replace the original load error.
             }
         }
         onFinished.accept(this, null);

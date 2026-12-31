@@ -31,7 +31,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -227,7 +229,8 @@ public class ImageService {
                             .map(CompletableFuture::join)
                             .collect(Collectors.toList()))
                     .get();
-        } catch (Exception e) {
+        } catch (InterruptedException | ExecutionException | CancellationException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.error("Concurrent chat image generation failed", e);
             throw new BusinessException(502, "Concurrent image generation failed: " + e.getMessage());
         }

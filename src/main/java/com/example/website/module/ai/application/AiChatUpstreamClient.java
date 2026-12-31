@@ -78,6 +78,7 @@ public class AiChatUpstreamClient {
             try {
                 return completeViaStream(client, baseUrl, apiKey, model, messages);
             } catch (RuntimeException streamError) {
+                // Retry without streaming even when the response handler fails.
                 try {
                     return completeNonStream(client, baseUrl, apiKey, model, messages, null);
                 } catch (RuntimeException nonStreamError) {
@@ -214,6 +215,7 @@ public class AiChatUpstreamClient {
             String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             throw new BusinessException(502, "Upstream AI API I/O failed: " + detail);
         } catch (RuntimeException e) {
+            // Keep upstream and callback failures on the same API error path.
             if (e instanceof BusinessException) {
                 throw e;
             }
@@ -352,6 +354,7 @@ public class AiChatUpstreamClient {
         } catch (BusinessException e) {
             handler.onError(e);
         } catch (RuntimeException e) {
+            // Report unexpected streaming failures through the callback as well.
             handler.onError(new BusinessException(502, "Upstream AI streaming failed: " + e.getMessage()));
         }
         return call;

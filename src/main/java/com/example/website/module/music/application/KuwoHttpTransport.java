@@ -5,6 +5,7 @@ import com.example.website.common.MusicErrorCode;
 import com.example.website.config.OkHttpConfig;
 import com.example.website.module.music.api.dto.LyricInfo;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -139,7 +140,8 @@ public class KuwoHttpTransport {
 
         try {
             return objectMapper.readValue(raw, MAP_TYPE);
-        } catch (IOException | RuntimeException e) {
+        } catch (JsonProcessingException e) {
+            log.debug("Kuwo song metadata unavailable: {}", e.getClass().getSimpleName());
             return Collections.emptyMap();
         }
     }
@@ -170,7 +172,8 @@ public class KuwoHttpTransport {
     private Map<String, Object> decodePayload(String raw) throws IOException {
         try {
             return objectMapper.readValue(raw, MAP_TYPE);
-        } catch (IOException | RuntimeException ignored) {
+        } catch (JsonProcessingException ignored) {
+            // Some Kuwo responses use single quotes. Retry with the relaxed parser.
             ObjectMapper relaxed = objectMapper.copy();
             relaxed.configure(JsonParser.Feature.ALLOW_SINGLE_QUOTES, true);
             return relaxed.readValue(raw, MAP_TYPE);

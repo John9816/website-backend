@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -50,7 +51,8 @@ final class QishuiDiskCache {
             if (!ok) {
                 log.warn("Qishui disk cache path is not writable: {}", dirPath);
             }
-        } catch (Exception e) {
+        } catch (IOException | InvalidPathException | SecurityException | UnsupportedOperationException
+                 | NullPointerException e) {
             log.warn("Qishui disk cache disabled ({}): {}", dirPath, e.toString());
         }
         this.dir = resolved;
@@ -137,7 +139,7 @@ final class QishuiDiskCache {
             try {
                 Files.deleteIfExists(tmp);
             } catch (IOException ignored) {
-                // best effort
+                // A failed temporary file cleanup must not mask the write failure.
             }
         }
     }
@@ -214,7 +216,7 @@ final class QishuiDiskCache {
                     Files.deleteIfExists(p);
                     total -= sz;
                 } catch (IOException ignored) {
-                    // skip
+                    // Keep counting the undeleted file and try the next entry.
                 }
             }
         } catch (IOException e) {

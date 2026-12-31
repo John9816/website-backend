@@ -7,6 +7,7 @@ import com.example.website.module.music.api.dto.LyricInfo;
 import com.example.website.module.music.api.dto.MusicQuality;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.PlayInfo;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -140,7 +141,7 @@ public class TuneFreePayClient {
             Map<String, Object> json;
             try {
                 json = objectMapper.readValue(raw, MAP_TYPE);
-            } catch (Exception e) {
+            } catch (JsonProcessingException e) {
                 MusicRequestBudget.ensureNotCancelled();
                 circuitBreaker.recordFailure();
                 return PayResult.fail("non-json: " + truncate(raw), false, false, true);

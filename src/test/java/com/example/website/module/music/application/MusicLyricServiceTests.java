@@ -7,7 +7,6 @@ import com.example.website.module.music.api.dto.LyricInfo;
 import com.example.website.module.music.api.dto.LyricView;
 import com.example.website.module.music.api.dto.MusicQuality;
 import com.example.website.module.music.api.dto.MusicSource;
-import com.example.website.module.music.api.dto.PlayInfo;
 import com.example.website.module.music.api.dto.SongSearchItem;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -319,19 +318,18 @@ class MusicLyricServiceTests {
     }
 
     @Test
-    void officialNeteaseAndKuwoRetainProviderAndTunefreeFallbackHasNoInventedWordTiming() {
+    void officialProvidersArePreservedAndKuwoFailureIsCachedWithoutRetiredFallback() {
         when(netease.fetchLyric("ne")).thenReturn(new String[]{"网易云", "逐字"});
         assertEquals("netease", service.lyric("netease", "ne").getProvider());
         when(kuwo.fetchLyrics("kw")).thenReturn(words());
         assertTrue(service.lyric("kuwo", "kw").getOfficial());
-        when(kuwo.fetchLyrics("fallback")).thenThrow(lyricFailure());
-        PlayInfo play = new PlayInfo();
-        play.setLyric(new LyricInfo("酷我备用", null));
-        when(tfPay.play(MusicSource.KUWO, "fallback", MusicQuality.FLAC)).thenReturn(play);
-        LyricView fallback = service.lyric("kuwo", "fallback");
-        assertEquals("tunefree", fallback.getProvider());
-        assertFalse(fallback.getOfficial());
-        assertNull(fallback.getKaraokeLyrics());
+        MusicBusinessException failure = lyricFailure();
+        when(kuwo.fetchLyrics("fallback")).thenThrow(failure);
+        for (int i = 0; i < 2; i++) {
+            assertSame(failure, assertThrows(MusicBusinessException.class, () -> service.lyric("kuwo", "fallback")));
+        }
+        verify(kuwo).fetchLyrics("fallback");
+        verify(tfPay, never()).play(any(MusicSource.class), anyString(), any(MusicQuality.class));
     }
 
     @Test

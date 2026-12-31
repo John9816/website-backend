@@ -165,6 +165,7 @@ public class VideoSourceCatalog {
             }
             return (bytes[0] & 0xfe) == 0xfc;
         } catch (UnknownHostException ignored) {
+            // Treat unresolved hosts as unsafe.
             return true;
         }
     }

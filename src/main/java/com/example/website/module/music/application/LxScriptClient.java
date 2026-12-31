@@ -114,6 +114,7 @@ public class LxScriptClient {
             return configService.getValue(key).map(String::trim)
                     .filter(v -> !v.isEmpty()).orElse(fallback);
         } catch (RuntimeException ex) {
+            // The worker can still start with defaults when the settings store is unavailable.
             return fallback;
         }
     }
@@ -207,6 +208,7 @@ public class LxScriptClient {
                         source.getValue(), sid,
                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos), ex.getMessage());
                 killWorker();
+                if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 return null;
             }
         }
@@ -237,6 +239,7 @@ public class LxScriptClient {
                 String line;
                 while ((line = err.readLine()) != null) log.debug("{}", line);
             } catch (Exception ignored) {
+                log.debug("LX stderr drain stopped: {}", ignored.getClass().getSimpleName());
             }
         });
         errDrain.setDaemon(true);
@@ -265,6 +268,7 @@ public class LxScriptClient {
             try {
                 lineHolder[0] = stdout.readLine();
             } catch (Exception ex) {
+                // Propagate read failures, including a concurrent worker shutdown, to the caller.
                 errHolder[0] = ex;
             }
         });
@@ -305,6 +309,8 @@ public class LxScriptClient {
                 process.destroy();
                 if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly();
             } catch (Exception ignored) {
+                if (ignored instanceof InterruptedException) Thread.currentThread().interrupt();
+                log.debug("LX worker shutdown interrupted or failed: {}", ignored.getClass().getSimpleName());
             }
             process = null;
             stdin = null;

@@ -305,6 +305,7 @@ public class AiConversationService {
                     } catch (BusinessException ex) {
                         ttsFailure = ex;
                     } catch (RuntimeException ex) {
+                        // Audio is optional and must not discard the completed text reply.
                         ttsFailure = new BusinessException(502, "Audio synthesis failed: " + ex.getMessage());
                     }
                 }

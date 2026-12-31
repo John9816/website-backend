@@ -41,7 +41,12 @@ final class EditorValues {
 
     static Long parseLong(Object v) {
         if (v == null) return null;
-        try { return Long.valueOf(String.valueOf(v)); } catch (Exception e) { return null; }
+        try {
+            return Long.valueOf(String.valueOf(v));
+        } catch (NumberFormatException e) {
+            // Treat malformed optional IDs like missing values.
+            return null;
+        }
     }
 
     static long parseLongDefault(Object v) {

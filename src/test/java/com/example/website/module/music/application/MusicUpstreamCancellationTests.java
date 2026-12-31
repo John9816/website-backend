@@ -9,21 +9,23 @@ import com.example.website.module.music.api.dto.NeteasePlaybackQuality;
 import com.example.website.module.music.api.dto.SongSearchItem;
 import com.example.website.module.settings.application.SysConfigService;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpServer;
+import okhttp3.Call;
+import okhttp3.EventListener;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -41,7 +43,7 @@ class MusicUpstreamCancellationTests {
 
     @ParameterizedTest
     @EnumSource(Provider.class)
-    void cancelledSocketCallsDoNotPoisonNextHealthyRequest(Provider provider) throws Exception {
+    void cancelledInFlightCallsDoNotPoisonNextHealthyRequest(Provider provider) throws Exception {
         try (Fixture fixture = new Fixture(provider)) {
             List<MusicErrorCode> errors = new ArrayList<>();
             for (int i = 0; i < 3; i++) errors.add(fixture.cancel("track-" + i));
@@ -64,7 +66,7 @@ class MusicUpstreamCancellationTests {
             ReflectionTestUtils.setField(fixture.client, "circuitBreaker", breaker);
             clock.addAndGet(60_000);
 
-            fixture.cancel("probe");
+            assertEquals(MusicErrorCode.UPSTREAM_TIMEOUT, fixture.cancel("probe"));
             fixture.block = false;
 
             assertEquals("healthy", fixture.request.apply("probe"),
@@ -75,7 +77,7 @@ class MusicUpstreamCancellationTests {
 
     @ParameterizedTest
     @EnumSource(value = Provider.class, names = "URL_PROBE", mode = EnumSource.Mode.EXCLUDE)
-    void cancellationBeforeSocketExecutionAlsoReleasesHalfOpenProbe(Provider provider) throws Exception {
+    void cancellationBeforeCallExecutionAlsoReleasesHalfOpenProbe(Provider provider) throws Exception {
         try (Fixture fixture = new Fixture(provider)) {
             AtomicLong clock = new AtomicLong(1_000);
             ThirdPartyCircuitBreaker breaker = new ThirdPartyCircuitBreaker("fixture", 3, 60_000, clock::get);
@@ -88,6 +90,7 @@ class MusicUpstreamCancellationTests {
                     System.nanoTime() + TimeUnit.SECONDS.toNanos(8), group)) {
                 assertEquals(MusicErrorCode.UPSTREAM_TIMEOUT, failureCode(fixture.request, "probe"));
             }
+            assertEquals(0, fixture.requests.get(), "Pre-cancelled calls must not reach the upstream");
             fixture.block = false;
 
             assertEquals("healthy", fixture.request.apply("probe"));
@@ -104,7 +107,7 @@ class MusicUpstreamCancellationTests {
             breaker.recordFailure();
             ReflectionTestUtils.setField(fixture.client, "circuitBreaker", breaker);
 
-            fixture.cancel("cancelled");
+            assertEquals(MusicErrorCode.UPSTREAM_TIMEOUT, fixture.cancel("cancelled"));
             fixture.block = false;
             fixture.status = 503;
             assertNotNull(failureCode(fixture.request, "real-failure"));
@@ -119,16 +122,10 @@ class MusicUpstreamCancellationTests {
     @Test
     void actualUpstreamTimeoutStillPopulatesFailureCache() throws Exception {
         try (Fixture fixture = new Fixture(Provider.CYAPI)) {
-            Future<MusicErrorCode> timedOut = fixture.callers.submit(() -> {
-                try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(150, TimeUnit.MILLISECONDS)) {
-                    return failureCode(fixture.request, "timeout");
-                }
-            });
-            CountDownLatch gate = fixture.started.poll(1, TimeUnit.SECONDS);
-            assertNotNull(gate);
-            try {
-                assertEquals(MusicErrorCode.UPSTREAM_PLAY_FAILED, timedOut.get(1, TimeUnit.SECONDS));
-            } finally { gate.countDown(); }
+            try (MusicRequestBudget.Scope ignored = MusicRequestBudget.start(500, TimeUnit.MILLISECONDS)) {
+                assertEquals(MusicErrorCode.UPSTREAM_PLAY_FAILED, failureCode(fixture.request, "timeout"));
+            }
+            assertEquals(1, fixture.requests.get(), "The first call must have reached the upstream");
             fixture.block = false;
             assertEquals(MusicErrorCode.UPSTREAM_PLAY_FAILED, failureCode(fixture.request, "timeout"));
             assertEquals(1, fixture.requests.get(), "A real timeout must retain the existing backoff");
@@ -145,10 +142,9 @@ class MusicUpstreamCancellationTests {
     }
 
     private static final class Fixture implements AutoCloseable {
-        private final HttpServer server;
-        private final ExecutorService serverThreads = Executors.newCachedThreadPool();
         private final ExecutorService callers = Executors.newSingleThreadExecutor();
-        private final BlockingQueue<CountDownLatch> started = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Call> started = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Call> cancelled = new LinkedBlockingQueue<>();
         private final AtomicInteger requests = new AtomicInteger();
         private final OkHttpClient http;
         private final Object client;
@@ -156,30 +152,33 @@ class MusicUpstreamCancellationTests {
         private volatile boolean block = true;
         private volatile int status = 200;
 
-        private Fixture(Provider provider) throws IOException {
-            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.setExecutor(serverThreads);
-            server.createContext("/", exchange -> {
-                requests.incrementAndGet();
-                if (block) {
-                    CountDownLatch gate = new CountDownLatch(1);
-                    started.add(gate);
-                    try { gate.await(3, TimeUnit.SECONDS); }
-                    catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
-                }
-                byte[] body = successBody(provider).getBytes(StandardCharsets.UTF_8);
-                try {
-                    exchange.sendResponseHeaders(status, body.length);
-                    exchange.getResponseBody().write(body);
-                } catch (IOException ignored) {
-                    // The cancelled caller has already closed this socket.
-                } finally { exchange.close(); }
-            });
-            server.start();
-            http = new OkHttpClient.Builder().retryOnConnectionFailure(false)
-                    .addInterceptor(chain -> chain.proceed(chain.request().newBuilder()
-                            .url("http://127.0.0.1:" + server.getAddress().getPort() + "/")
-                            .build())).build();
+        private Fixture(Provider provider) {
+            // One in-flight call per fixture. OkHttp signals both CallGroup.cancel() and
+            // its own call timeout through canceled(). Only the former should be neutral.
+            http = new OkHttpClient.Builder()
+                    .eventListener(new EventListener() {
+                        @Override public void canceled(Call call) { cancelled.add(call); }
+                    })
+                    .addInterceptor(chain -> {
+                        requests.incrementAndGet();
+                        if (block) {
+                            Call call = chain.call();
+                            started.add(call);
+                            try {
+                                assertSame(call, cancelled.poll(3, TimeUnit.SECONDS),
+                                        "OkHttp must cancel the in-flight call");
+                            } catch (InterruptedException ex) {
+                                Thread.currentThread().interrupt();
+                                throw new AssertionError("Interrupted waiting for call cancellation", ex);
+                            }
+                            assertTrue(call.isCanceled());
+                            throw new IOException("Canceled");
+                        }
+                        return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                                .code(status).message(status == 200 ? "OK" : "Service Unavailable")
+                                .body(ResponseBody.create(successBody(provider), MediaType.parse("application/json")))
+                                .build();
+                    }).build();
             ObjectMapper mapper = new ObjectMapper();
             switch (provider) {
                 case CYAPI: {
@@ -237,18 +236,15 @@ class MusicUpstreamCancellationTests {
                     return failureCode(request, id);
                 }
             });
-            CountDownLatch gate = started.poll(1, TimeUnit.SECONDS);
-            assertNotNull(gate, "The next request must reach the local upstream");
-            try {
-                group.cancel();
-                return future.get(1, TimeUnit.SECONDS);
-            } finally { gate.countDown(); }
+            Call call = started.poll(2, TimeUnit.SECONDS);
+            assertNotNull(call, "The request must reach the upstream interceptor");
+            group.cancel();
+            assertTrue(call.isCanceled(), "The resolver group must cancel the registered OkHttp call");
+            return future.get(1, TimeUnit.SECONDS);
         }
 
         @Override public void close() {
             callers.shutdownNow();
-            server.stop(0);
-            serverThreads.shutdownNow();
             http.connectionPool().evictAll();
             http.dispatcher().executorService().shutdownNow();
         }

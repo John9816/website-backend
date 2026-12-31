@@ -142,6 +142,7 @@ public class QishuiCredentialStore {
         try {
             decoded = Base64.getDecoder().decode(encryptionKey.trim());
         } catch (IllegalArgumentException ignored) {
+            // Keep sensitive values out of the public error and its cause chain.
             throw unavailable("Qishui credential encryption is not configured");
         }
         try {
@@ -171,6 +172,7 @@ public class QishuiCredentialStore {
                     + "."
                     + Base64.getEncoder().encodeToString(ciphertext);
         } catch (GeneralSecurityException | IOException | IllegalArgumentException ignored) {
+            // Keep sensitive values out of the public error and its cause chain.
             throw unavailable("Qishui account credential could not be saved");
         } finally {
             if (plaintext != null) {

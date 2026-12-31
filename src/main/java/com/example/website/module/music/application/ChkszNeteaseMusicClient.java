@@ -7,6 +7,7 @@ import com.example.website.config.OkHttpConfig;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.NeteasePlaybackQuality;
 import com.example.website.module.music.api.dto.PlayInfo;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
@@ -128,7 +129,7 @@ public class ChkszNeteaseMusicClient {
             Map<String, Object> json;
             try {
                 json = objectMapper.readValue(raw, MAP_TYPE);
-            } catch (Exception e) {
+            } catch (JsonProcessingException e) {
                 MusicRequestBudget.ensureNotCancelled();
                 circuitBreaker.recordFailure();
                 throw upstreamFailure("ChKSz NetEase returned invalid JSON", e);
@@ -219,7 +220,8 @@ public class ChkszNeteaseMusicClient {
             long seconds = Long.parseLong(raw.trim());
             long millis = TimeUnit.SECONDS.toMillis(Math.max(1L, seconds));
             return Math.min(millis, MAX_RATE_LIMIT_MILLIS);
-        } catch (RuntimeException e) {
+        } catch (NumberFormatException e) {
+            // A non-numeric Retry-After uses the default backoff.
             return DEFAULT_RATE_LIMIT_MILLIS;
         }
     }

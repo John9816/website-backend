@@ -224,6 +224,7 @@ final class KuwoResponseParser {
             if (parts.length == 3) return Integer.parseInt(parts[0]) * 3600
                     + Integer.parseInt(parts[1]) * 60 + Integer.parseInt(parts[2]);
         } catch (NumberFormatException ignored) {
+            // An invalid duration does not invalidate the song.
             return null;
         }
         return null;

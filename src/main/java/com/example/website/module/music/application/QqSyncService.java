@@ -345,6 +345,7 @@ public class QqSyncService {
                 if (id > 0) return new SongRef(id, type);
             }
         } catch (Exception ignored) {
+            log.debug("QQ song search failed, skipping track: {}", ignored.getClass().getSimpleName());
         }
         return null;
     }
@@ -453,7 +454,9 @@ public class QqSyncService {
     }
 
     private void pause() {
-        try { Thread.sleep(BATCH_PAUSE_MS); } catch (InterruptedException ignored) {
+        try {
+            Thread.sleep(BATCH_PAUSE_MS);
+        } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }
     }

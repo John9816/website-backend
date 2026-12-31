@@ -252,6 +252,7 @@ public class ImageTaskService {
             if (cancelledOrDeleted(taskId)) return;
             persistAndComplete(taskId, userId, task, task.getPrompt(), task.getSize(), upstreamResult);
         } catch (Exception e) {
+            // Preserve the retry payload on both serialization and persistence failures.
             if (!cancelledOrDeleted(taskId)) {
                 markStorageFailed(task, upstreamResult, e);
             }
@@ -263,6 +264,7 @@ public class ImageTaskService {
         try {
             historyService.saveBatch(userId, prompt, size, response);
         } catch (Exception storageFailure) {
+            // Upload and database failures both leave the task eligible for storage retry.
             markStorageFailed(task, response, storageFailure);
             return;
         }
@@ -278,6 +280,7 @@ public class ImageTaskService {
         try {
             task.setResultJson(objectMapper.writeValueAsString(new StorageRetryPayload(upstreamResult)));
         } catch (Exception serializationFailure) {
+            log.debug("Cannot serialize image retry payload: {}", serializationFailure.getClass().getSimpleName());
             task.setResultJson(null);
         }
         task.setStatus(ImageGenerationTask.STATUS_FAILED);
@@ -292,6 +295,7 @@ public class ImageTaskService {
         try {
             return objectMapper.readValue(resultJson, StorageRetryPayload.class).getUpstreamResult();
         } catch (Exception ignored) {
+            // Older tasks can contain a normal result or JSON null instead of a retry payload.
             return null;
         }
     }

@@ -10,10 +10,12 @@ import com.example.website.module.music.infrastructure.persistence.MusicFavorite
 import com.example.website.module.music.infrastructure.persistence.MusicPlayHistoryRepository;
 import com.example.website.module.music.infrastructure.persistence.UserPlaylistRepository;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.Session;
 import org.springframework.stereotype.Service;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import java.sql.ResultSet;
 
 /** Explicit cross-module administrative aggregation; account guards remain in AdminUserService. */
 @Service
@@ -106,9 +108,12 @@ class AdminUserDataService {
         entityManager.createNativeQuery("DELETE FROM image_generation_task WHERE user_id = ?1")
                 .setParameter(1, userId)
                 .executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM content_article WHERE user_id = ?1")
-                .setParameter(1, userId)
-                .executeUpdate();
+        // The retired content module left this table only on older installations.
+        if (hasLegacyArticles()) {
+            entityManager.createNativeQuery("DELETE FROM content_article WHERE user_id = ?1")
+                    .setParameter(1, userId)
+                    .executeUpdate();
+        }
 
         entityManager.createNativeQuery("DELETE FROM nav_link WHERE user_id = ?1")
                 .setParameter(1, userId)
@@ -121,4 +126,16 @@ class AdminUserDataService {
                 .executeUpdate();
     }
 
+    private boolean hasLegacyArticles() {
+        return entityManager.unwrap(Session.class).doReturningWork(connection -> {
+            try (ResultSet tables = connection.getMetaData().getTables(
+                    connection.getCatalog(), connection.getSchema(), "content_article", new String[]{"TABLE"})) {
+                // JDBC treats the underscore in a table pattern as a wildcard.
+                while (tables.next()) {
+                    if ("content_article".equalsIgnoreCase(tables.getString("TABLE_NAME"))) return true;
+                }
+                return false;
+            }
+        });
+    }
 }

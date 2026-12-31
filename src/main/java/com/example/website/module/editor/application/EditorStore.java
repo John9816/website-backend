@@ -2,8 +2,10 @@ package com.example.website.module.editor.application;
 
 import com.example.website.module.editor.domain.EditorUserData;
 import com.example.website.module.editor.infrastructure.persistence.EditorUserDataRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import java.util.Map;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class EditorStore {
 
     private final EditorUserDataRepository repository;
@@ -65,7 +68,8 @@ public class EditorStore {
             Object value = mapper.readValue(raw, Object.class);
             if (value instanceof List) return (List<Object>) value;
             return new ArrayList<>();
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
+            log.debug("Unreadable editor collection, using empty list: {}", e.getClass().getSimpleName());
             return new ArrayList<>();
         }
     }
@@ -103,6 +107,7 @@ public class EditorStore {
         try {
             json = mapper.writeValueAsString(value);
         } catch (Exception e) {
+            // Document values can also fail inside custom serializers.
             throw new IllegalStateException("文档数据序列化失败", e);
         }
         switch (coll) {

@@ -2,6 +2,8 @@ package com.example.website.module.editor.application;
 
 import com.example.website.common.BusinessException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.*;
@@ -10,6 +12,7 @@ import java.util.stream.Collectors;
 import static com.example.website.module.editor.application.EditorValues.*;
 
 @RequiredArgsConstructor
+@Slf4j
 class EditorCollabService {
 
     private final EditorStore store;
@@ -289,7 +292,9 @@ class EditorCollabService {
                         "SELECT username FROM users WHERE id=?", String.class, ownerId);
                 if (!names.isEmpty()) return names.get(0);
             }
-        } catch (Exception ignore) {}
+        } catch (DataAccessException ignore) {
+            log.debug("Owner name lookup failed, using ID: {}", ignore.getClass().getSimpleName());
+        }
         return String.valueOf(ownerId);
     }
 

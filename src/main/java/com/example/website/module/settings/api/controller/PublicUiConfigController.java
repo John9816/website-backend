@@ -2,6 +2,7 @@ package com.example.website.module.settings.api.controller;
 
 import com.example.website.common.ApiResponse;
 import com.example.website.module.settings.application.SysConfigService;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +45,7 @@ public class PublicUiConfigController {
             Map<String, Boolean> result = new LinkedHashMap<>();
             parsed.forEach((k, v) -> result.put(k, Boolean.TRUE.equals(v)));
             return ApiResponse.ok(result);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
             // Malformed admin input must never break the site navigation.
             return ApiResponse.ok(Collections.emptyMap());
         }

@@ -124,6 +124,7 @@ public class QishuiAccountService {
                         try {
                             s.credential = client.complete(code, s.deviceId, s.guard);
                         } catch (RuntimeException ex) {
+                            // A failed exchange must invalidate the session before propagating the error.
                             s.status = "failed";
                             s.start = null;
                             s.guard = null;

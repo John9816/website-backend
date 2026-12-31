@@ -2,6 +2,7 @@ package com.example.website.module.knowledge.application;
 
 import com.example.website.module.knowledge.domain.KbDocument;
 import com.example.website.module.knowledge.infrastructure.persistence.KbDocumentRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -383,7 +384,8 @@ public class KbDocumentService {
         if (json == null || json.isEmpty()) return null;
         try {
             return objectMapper.readValue(json, Object.class);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
+            log.debug("Ignoring malformed document metadata: {}", e.getClass().getSimpleName());
             return null;
         }
     }

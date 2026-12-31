@@ -6,6 +6,7 @@ import com.example.website.module.reading.api.dto.BookSourceImportRequest;
 import com.example.website.module.reading.api.dto.BookUserSourceView;
 import com.example.website.module.reading.domain.UserBookSource;
 import com.example.website.module.reading.infrastructure.persistence.UserBookSourceRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.net.URI;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.ProviderException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,7 +39,7 @@ public class UserBookSourceService {
         if (definition.length() > MAX_DEFINITION_LENGTH) throw new BusinessException("书源 JSON 不能超过 512KB");
         JsonNode json;
         try { json = objectMapper.readTree(definition); }
-        catch (Exception ex) { throw new BusinessException("书源 JSON 格式无效"); }
+        catch (JsonProcessingException ex) { throw new BusinessException("书源 JSON 格式无效"); }
         // 支持批量：粘贴书源数组时逐个导入，返回第一条（API 契约保持不变）
         if (json.isArray()) {
             if (json.size() == 0) throw new BusinessException("书源列表为空");
@@ -47,7 +50,9 @@ public class UserBookSourceService {
                     BookUserSourceView view = importOne(userId, item);
                     if (first == null) first = view;
                     imported++;
-                } catch (BusinessException ignored) {}
+                } catch (BusinessException ignored) {
+                    // Keep valid entries in a batch. A completely invalid batch fails below.
+                }
             }
             if (first == null) throw new BusinessException("未能导入任何书源，请检查规则格式");
             log.info("Imported {} book sources for user {}", imported, userId);
@@ -111,7 +116,7 @@ public class UserBookSourceService {
             URI uri = URI.create(value);
             String scheme = uri.getScheme();
             if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) || uri.getHost() == null) throw new IllegalArgumentException();
-        } catch (Exception ex) { throw new BusinessException("书源地址必须是有效的 HTTP/HTTPS URL"); }
+        } catch (IllegalArgumentException ex) { throw new BusinessException("书源地址必须是有效的 HTTP/HTTPS URL"); }
     }
 
     private String sha256(String value) {
@@ -120,6 +125,6 @@ public class UserBookSourceService {
             StringBuilder out = new StringBuilder();
             for (byte b : bytes) out.append(String.format("%02x", b));
             return out.toString();
-        } catch (Exception ex) { throw new IllegalStateException(ex); }
+        } catch (NoSuchAlgorithmException | ProviderException ex) { throw new IllegalStateException(ex); }
     }
 }

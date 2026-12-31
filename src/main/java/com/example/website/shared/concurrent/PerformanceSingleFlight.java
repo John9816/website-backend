@@ -37,6 +37,7 @@ public class PerformanceSingleFlight {
             try {
                 future.complete(loader.get());
             } catch (Throwable error) {
+                // All waiters must observe the same failure, including errors thrown by the loader.
                 future.completeExceptionally(error);
             } finally {
                 inFlight.remove(key, future);

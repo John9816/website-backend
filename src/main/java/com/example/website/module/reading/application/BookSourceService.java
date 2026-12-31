@@ -510,6 +510,7 @@ public class BookSourceService {
         try {
             return checkedUrl(candidate, "书源链接").toString();
         } catch (BusinessException ignored) {
+            // An invalid optional link is treated as absent.
             return null;
         }
     }

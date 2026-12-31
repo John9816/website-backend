@@ -12,6 +12,7 @@ import org.jsoup.nodes.Element;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -80,8 +81,14 @@ public class QishuiShareClient {
         for (int i = 0; scheme != null && i < 3; i++) {
             Matcher m = ID.matcher(scheme);
             if (m.find()) return m.group(1);
-            try { String decoded = URLDecoder.decode(scheme, "UTF-8"); if (decoded.equals(scheme)) break; scheme = decoded; }
-            catch (Exception ex) { break; }
+            try {
+                String decoded = URLDecoder.decode(scheme, "UTF-8");
+                if (decoded.equals(scheme)) break;
+                scheme = decoded;
+            } catch (UnsupportedEncodingException | IllegalArgumentException ex) {
+                // Stop unwrapping a malformed nested share URL.
+                break;
+            }
         }
         return null;
     }

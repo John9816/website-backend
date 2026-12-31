@@ -50,6 +50,7 @@ public class QqHttpTransport {
         try {
             bodyJson = encodeMusicUBody(body);
         } catch (IOException | RuntimeException e) {
+            // Keep the upstream error mapping for writer setup and serialization failures.
             throw new MusicBusinessException(onFail,
                     "failed to build qq musicu body: " + e.getMessage(), e);
         }

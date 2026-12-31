@@ -9,6 +9,7 @@ import com.example.website.module.reading.api.dto.BookView;
 import com.example.website.common.BusinessException;
 import com.example.website.module.reading.domain.UserBookSource;
 import com.example.website.module.reading.infrastructure.persistence.UserBookSourceRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import org.jsoup.select.Elements;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -145,7 +147,7 @@ public class ImportedBookSourceReader {
 
     private JsonNode definition(UserBookSource source) {
         try { return objectMapper.readTree(source.getDefinitionJson()); }
-        catch (Exception ex) { throw unsupported("书源配置无法读取"); }
+        catch (JsonProcessingException | IllegalArgumentException ex) { throw unsupported("书源配置无法读取"); }
     }
 
     /** 规则字段既可能是原生对象（内置源），也可能是二次编码的 JSON 字符串（标准阅读书源导入）。 */
@@ -156,7 +158,9 @@ public class ImportedBookSourceReader {
             try {
                 JsonNode parsed = objectMapper.readTree(node.asText());
                 if (parsed != null && parsed.isObject()) return parsed;
-            } catch (Exception ignored) {}
+            } catch (JsonProcessingException ignored) {
+                // Malformed embedded rules behave like missing optional rules.
+            }
             return objectMapper.createObjectNode();
         }
         return node;
@@ -260,7 +264,12 @@ public class ImportedBookSourceReader {
             LinkedHashSet<Element> dedup = new LinkedHashSet<>();
             for (Element cur : current) {
                 Elements found;
-                try { found = cur.select(css); } catch (Exception ex) { continue; }
+                try {
+                    found = cur.select(css);
+                } catch (Exception ex) {
+                    // Invalid imported selectors must not prevent processing the remaining elements.
+                    continue;
+                }
                 if (indices == null) {
                     for (Element e : found) dedup.add(e);
                 } else {
@@ -285,7 +294,11 @@ public class ImportedBookSourceReader {
     private List<Integer> parseIndices(String raw) {
         List<Integer> result = new ArrayList<>();
         for (String part : raw.split(":")) {
-            try { result.add(Integer.parseInt(part.trim())); } catch (Exception ignored) {}
+            try {
+                result.add(Integer.parseInt(part.trim()));
+            } catch (NumberFormatException ignored) {
+                // Keep the valid indices in a partially malformed list.
+            }
         }
         return result;
     }
@@ -344,8 +357,11 @@ public class ImportedBookSourceReader {
         // 应用 ##正则##替换
         Matcher repl = DSL_REPLACE.matcher(rule);
         if (repl.find()) {
-            try { result = result.replaceAll(repl.group(1), repl.group(2) == null ? "" : repl.group(2)); }
-            catch (Exception ignored) {}
+            try {
+                result = result.replaceAll(repl.group(1), repl.group(2) == null ? "" : repl.group(2));
+            } catch (IllegalArgumentException | IndexOutOfBoundsException ignored) {
+                // Keep the original text for invalid patterns or missing replacement groups.
+            }
         }
         return result.replaceAll("\\n{3,}", "\\n\\n").trim();
     }
@@ -380,7 +396,7 @@ public class ImportedBookSourceReader {
     private String text(JsonNode node, String key) { JsonNode value = node.get(key); return value == null || value.isNull() ? "" : value.asText("").trim(); }
     private String encode(String value) {
         try { return URLEncoder.encode(value == null ? "" : value.trim(), "UTF-8"); }
-        catch (Exception ex) { throw new BusinessException("搜索关键词编码失败"); }
+        catch (UnsupportedEncodingException ex) { throw new BusinessException("搜索关键词编码失败"); }
     }
     private BusinessException unsupported(String message) { return new BusinessException(400, message == null || message.isEmpty() ? "该书源规则暂不支持" : message); }
     private void append(Node node, StringBuilder out) {

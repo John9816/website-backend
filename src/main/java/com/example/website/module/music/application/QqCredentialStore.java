@@ -129,6 +129,7 @@ public class QqCredentialStore {
         try {
             decoded = Base64.getDecoder().decode(encryptionKey.trim());
         } catch (IllegalArgumentException ignored) {
+            // Keep sensitive values out of the public error and its cause chain.
             throw unavailable("QQ credential encryption is not configured");
         }
         try {
@@ -157,6 +158,7 @@ public class QqCredentialStore {
                     + "."
                     + Base64.getEncoder().encodeToString(ciphertext);
         } catch (GeneralSecurityException | IOException | IllegalArgumentException ignored) {
+            // Keep sensitive values out of the public error and its cause chain.
             throw unavailable("QQ account credential could not be saved");
         } finally {
             if (plaintext != null) Arrays.fill(plaintext, (byte) 0);
@@ -186,6 +188,7 @@ public class QqCredentialStore {
             if (credential == null) throw new IllegalArgumentException();
             return credential;
         } catch (GeneralSecurityException | IOException | IllegalArgumentException ignored) {
+            // Keep sensitive values out of the public error and its cause chain.
             throw unavailable("QQ account credential could not be read; please authorize again");
         } finally {
             if (plaintext != null) Arrays.fill(plaintext, (byte) 0);

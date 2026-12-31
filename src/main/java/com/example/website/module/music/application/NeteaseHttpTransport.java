@@ -74,6 +74,7 @@ public class NeteaseHttpTransport {
         try {
             json = objectMapper.writeValueAsString(payload);
         } catch (IOException | RuntimeException e) {
+            // Payload serialization can also fail inside a custom serializer.
             throw new MusicBusinessException(MusicErrorCode.UPSTREAM_SEARCH_FAILED,
                     "failed to build netease payload: " + e.getMessage(), e);
         }

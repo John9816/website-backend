@@ -103,6 +103,7 @@ public class Dl74520Client {
                 return info;
             }
         } catch (Exception ignored) {
+            // This resolver is optional. A failed lookup or ticket leaves the next resolver available.
             return null;
         }
     }

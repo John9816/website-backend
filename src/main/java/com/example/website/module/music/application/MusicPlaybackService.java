@@ -232,6 +232,7 @@ public class MusicPlaybackService {
                     lxMeta.cancel();
                     return info;
                 } catch (RuntimeException builtInError) {
+                    // Give the pending script one last chance before propagating the original failure.
                     try {
                         PlayInfo info = lxTask.get(Math.max(1L, lxBudgetMs - 800L), TimeUnit.MILLISECONDS);
                         if (info != null) {
@@ -240,6 +241,7 @@ public class MusicPlaybackService {
                         }
                     } catch (InterruptedException | ExecutionException | java.util.concurrent.TimeoutException
                              | RuntimeException ex) {
+                        if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                         log.debug("LX hedge recovery failed for {}/{}: {}", source.getValue(), sid,
                                 ex.getClass().getSimpleName());
                     } finally {
@@ -454,6 +456,7 @@ public class MusicPlaybackService {
             });
             active.put(future, new ActiveResolver(resolver, calls));
         } catch (RuntimeException ex) {
+            // Release the call group even if submission fails before a future is registered.
             calls.cancel();
             throw ex;
         }
@@ -671,11 +674,9 @@ public class MusicPlaybackService {
                 SongSearchItem pick = RecordingMatch.pick(hits, meta);
                 if (pick == null) continue;
 
-                PlayInfo alt = disabledTfPayPlay(other, pick.getId(), quality);
-                if (alt == null) {
-                    throw new MusicBusinessException(MusicErrorCode.NO_PLAYABLE_URL,
-                            "no playable url for " + other.getValue() + ":" + pick.getId());
-                }
+                if (v1Play == null || !supportsV1(other)) continue;
+                PlayInfo alt = verifyPlayableOrThrow(other, pick.getId(),
+                        v1Play.play(other, pick.getId(), quality), "cross-source resolver");
                 PlayMetadataEnricher.identifyRecording(alt, other, pick.getId());
                 alt.setSource(requested);
                 alt.setId(requestedId);

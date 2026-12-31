@@ -4,7 +4,9 @@ import com.example.website.common.BusinessException;
 import com.example.website.module.assets.application.R2ImageClient;
 import lombok.RequiredArgsConstructor;
 
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
@@ -24,7 +26,7 @@ class EditorFileService {
         String mime = m.group(1).toLowerCase();
         byte[] bytes;
         try { bytes = Base64.getDecoder().decode(m.group(2)); }
-        catch (Exception e) { throw new BusinessException(400, "文件内容无效"); }
+        catch (IllegalArgumentException e) { throw new BusinessException(400, "文件内容无效"); }
         long limit = audio ? 12L * 1024 * 1024 : 5L * 1024 * 1024;
         if (bytes.length > limit) throw new BusinessException(413, audio ? "音频不能超过 12MB" : "图片不能超过 5MB");
         String ext;
@@ -46,7 +48,8 @@ class EditorFileService {
                 Path dir = Paths.get(fileDir);
                 Files.createDirectories(dir);
                 Files.write(dir.resolve(name), bytes);
-            } catch (Exception e) {
+            } catch (IOException | InvalidPathException | SecurityException | UnsupportedOperationException
+                     | NullPointerException e) {
                 throw new BusinessException(500, "文件保存失败");
             }
             url = publicBase + "/files/" + name;
@@ -69,9 +72,8 @@ class EditorFileService {
             Path p = Paths.get(fileDir).resolve(name).normalize();
             if (!Files.exists(p)) throw new BusinessException(404, "文件不存在");
             return Files.readAllBytes(p);
-        } catch (BusinessException e) {
-            throw e;
-        } catch (Exception e) {
+        } catch (IOException | InvalidPathException | SecurityException | UnsupportedOperationException
+                 | NullPointerException e) {
             throw new BusinessException(404, "文件不存在");
         }
     }

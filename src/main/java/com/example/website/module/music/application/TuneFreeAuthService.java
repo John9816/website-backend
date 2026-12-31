@@ -4,6 +4,7 @@ import com.example.website.common.MusicBusinessException;
 import com.example.website.common.MusicErrorCode;
 import com.example.website.config.OkHttpConfig;
 import com.example.website.module.settings.application.SysConfigService;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -128,7 +129,7 @@ public class TuneFreeAuthService {
             Map<String, Object> json;
             try {
                 json = objectMapper.readValue(rawBody, MAP_TYPE);
-            } catch (Exception e) {
+            } catch (JsonProcessingException e) {
                 MusicRequestBudget.ensureNotCancelled();
                 circuitBreaker.recordFailure();
                 markStatus("failed:non-json");
@@ -177,6 +178,7 @@ public class TuneFreeAuthService {
             configService.upsertByKey(CFG_TOKEN_STATUS, status, null);
             configService.upsertByKey(CFG_TOKEN_UPDATED_AT, OffsetDateTime.now().toString(), null);
         } catch (Exception ignored) {
+            log.debug("Unable to persist TuneFree status: {}", ignored.getClass().getSimpleName());
         }
     }
 

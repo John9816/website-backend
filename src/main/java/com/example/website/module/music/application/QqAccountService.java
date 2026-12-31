@@ -75,6 +75,7 @@ public class QqAccountService {
                 try {
                     s.credential = client.complete(result.checkSigUrl);
                 } catch (RuntimeException ex) {
+                    // Mark the exchange failed before propagating any client error.
                     s.status = "failed";
                     throw ex;
                 }

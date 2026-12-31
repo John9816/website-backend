@@ -166,13 +166,21 @@ public class QqSignedClient {
     }
 
     private static String signQuiet(String body) {
-        try { return zzcSign(body); }
-        catch (Exception e) { throw new IllegalStateException("zzc sign failed", e); }
+        try {
+            return zzcSign(body);
+        } catch (Exception e) {
+            // Keep checked and runtime failures under the same client error.
+            throw new IllegalStateException("zzc sign failed", e);
+        }
     }
 
     private static String encryptQuiet(String body) {
-        try { return ag1Encrypt(body); }
-        catch (Exception e) { throw new IllegalStateException("ag-1 encrypt failed", e); }
+        try {
+            return ag1Encrypt(body);
+        } catch (Exception e) {
+            // Keep checked and runtime failures under the same client error.
+            throw new IllegalStateException("ag-1 encrypt failed", e);
+        }
     }
 
     /** Build the exact comm block used by the verified simple-music client. */

@@ -528,7 +528,9 @@ public class UserPlaylistService {
                     url = url.resolve(response.header("Location", ""));
                 }
             }
-        } catch (IOException | IllegalArgumentException ignored) { }
+        } catch (IOException | IllegalArgumentException ignored) {
+            log.debug("Cannot resolve playlist redirect: {}", ignored.getClass().getSimpleName());
+        }
         return null;
     }
 

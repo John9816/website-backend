@@ -3,7 +3,10 @@ package com.example.website.module.music.application;
 import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.ProviderException;
 
 /**
  * Request encryption for NetEase endpoints that have no plain {@code /api/*}
@@ -59,7 +62,7 @@ final class NeteaseCrypto {
             cipher.init(Cipher.ENCRYPT_MODE,
                     new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "AES"));
             return cipher.doFinal(plain);
-        } catch (Exception e) {
+        } catch (GeneralSecurityException | ProviderException | IllegalArgumentException | IllegalStateException e) {
             throw new IllegalStateException("netease request encryption failed", e);
         }
     }
@@ -71,7 +74,7 @@ final class NeteaseCrypto {
             StringBuilder sb = new StringBuilder(digest.length * 2);
             for (byte b : digest) sb.append(String.format("%02x", b));
             return sb.toString();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException | ProviderException e) {
             throw new IllegalStateException("md5 unavailable", e);
         }
     }

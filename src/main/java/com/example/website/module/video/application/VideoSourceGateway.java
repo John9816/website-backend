@@ -129,6 +129,7 @@ public class VideoSourceGateway {
             try {
                 config = loadConfig(warehouse);
             } catch (RuntimeException ex) {
+                // Keep other warehouses visible when one configuration cannot be loaded.
                 String id = catalog.composeSourceId(warehouse.getId(), warehouse.getDefaultSiteKey());
                 result.add(new VideoSourceView(id, warehouse.getName(), warehouse.getId(), warehouse.getName(),
                         warehouse.getDefaultSiteKey(), warehouse.getKind(), VideoSourceCapability.UNSUPPORTED,
@@ -347,7 +348,10 @@ public class VideoSourceGateway {
             InetAddress address = InetAddress.getByName(host);
             return !(address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
                     || address.isSiteLocalAddress());
-        } catch (UnknownHostException ignored) { return false; }
+        } catch (UnknownHostException ignored) {
+            // Only accept hosts whose addresses can be checked.
+            return false;
+        }
     }
 
     private Object first(Map<String, Object> map, String... keys) {
@@ -383,7 +387,12 @@ public class VideoSourceGateway {
 
     private int intValue(Object value, int fallback) {
         if (value instanceof Number) return ((Number) value).intValue();
-        try { return Integer.parseInt(text(value)); } catch (NumberFormatException ignored) { return fallback; }
+        try {
+            return Integer.parseInt(text(value));
+        } catch (NumberFormatException ignored) {
+            // Optional numeric fields may be absent or malformed upstream.
+            return fallback;
+        }
     }
 
     private int clamp(int value, int min, int max) { return Math.max(min, Math.min(max, value)); }

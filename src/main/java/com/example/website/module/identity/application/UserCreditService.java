@@ -75,6 +75,7 @@ public class UserCreditService {
                     .filter(value -> value >= 0)
                     .orElse(fallback);
         } catch (RuntimeException ignored) {
+            // A failed settings lookup and an invalid credit value both use the configured default.
             return fallback;
         }
     }

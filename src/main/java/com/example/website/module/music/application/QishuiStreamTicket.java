@@ -8,7 +8,10 @@ import org.springframework.stereotype.Component;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.ProviderException;
 import java.util.Base64;
 
 /**
@@ -63,7 +66,7 @@ public class QishuiStreamTicket {
                 sha.update(PROCESS_SALT);
             }
             this.key = sha.digest();
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException | ProviderException | NullPointerException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
     }
@@ -130,7 +133,7 @@ public class QishuiStreamTicket {
             byte[] shortSig = new byte[16];
             System.arraycopy(full, 0, shortSig, 0, 16);
             return Base64.getUrlEncoder().withoutPadding().encodeToString(shortSig);
-        } catch (Exception e) {
+        } catch (GeneralSecurityException | ProviderException | IllegalArgumentException | IllegalStateException e) {
             throw new IllegalStateException("HmacSHA256 unavailable", e);
         }
     }

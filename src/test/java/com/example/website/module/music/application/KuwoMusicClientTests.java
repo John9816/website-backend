@@ -146,7 +146,7 @@ class KuwoMusicClientTests {
     void recommendedPlaylistsUseRcmFeed() {
         OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             assertTrue(chain.request().url().encodedPath().contains("/classify/playlist/getRcmPlayList"));
-            assertEquals("1", chain.request().url().queryParameter("pn"));
+            assertEquals("0", chain.request().url().queryParameter("pn"));
             assertEquals("6", chain.request().url().queryParameter("rn"));
             return response(chain, "{\"code\":200,\"data\":{\"total\":9075,\"data\":[{"
                     + "\"id\":\"3601256457\",\"name\":\"Recommended\",\"img\":\"https://img/playlist.jpg\","
@@ -158,6 +158,7 @@ class KuwoMusicClientTests {
 
         assertEquals(MusicSource.KUWO, view.getSource());
         assertEquals("recommend", view.getCategory());
+        assertEquals(1, view.getPage());
         assertEquals(9075L, view.getTotal());
         assertEquals("3601256457", view.getList().get(0).getId());
         assertEquals(42, view.getList().get(0).getTrackCount());

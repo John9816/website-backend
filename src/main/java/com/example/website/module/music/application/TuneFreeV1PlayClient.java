@@ -6,6 +6,7 @@ import com.example.website.config.OkHttpConfig;
 import com.example.website.module.music.api.dto.MusicQuality;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.PlayInfo;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -129,7 +130,8 @@ public class TuneFreeV1PlayClient {
             JsonNode root;
             try {
                 root = raw.isEmpty() ? null : mapper.readTree(raw);
-            } catch (Exception e) {
+            } catch (JsonProcessingException e) {
+                // A non-JSON error response still carries a useful HTTP status.
                 root = null;
             }
             if (status < 200 || status >= 300) {
@@ -152,7 +154,8 @@ public class TuneFreeV1PlayClient {
             Map<String, Object> dataMap;
             try {
                 dataMap = mapper.readValue(mapper.valueToTree(data).toString(), MAP_TYPE);
-            } catch (Exception e) {
+            } catch (JsonProcessingException | IllegalArgumentException | IllegalStateException e) {
+                // Keep the verified URL even if optional response fields cannot be converted.
                 dataMap = new java.util.HashMap<>();
             }
             dataMap.put("playUrl", playUrl);
@@ -182,7 +185,9 @@ public class TuneFreeV1PlayClient {
         try {
             OffsetDateTime t = OffsetDateTime.parse(iso);
             long sec = java.time.Duration.between(OffsetDateTime.now(), t).getSeconds();
-            return sec <= 0 ? 0 : sec <= Integer.MAX_VALUE ? (int) sec : null;
+            if (sec <= 0) return 0;
+            if (sec > Integer.MAX_VALUE) return null;
+            return (int) sec;
         } catch (DateTimeParseException e) {
             return null;
         }

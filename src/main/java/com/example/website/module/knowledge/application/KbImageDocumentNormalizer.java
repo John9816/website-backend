@@ -47,6 +47,7 @@ public class KbImageDocumentNormalizer {
         } catch (BusinessException error) {
             throw error;
         } catch (Exception error) {
+            // Keep the same validation error for parsing, normalization and serialization failures.
             throw new BusinessException(400, "contentJson is not valid JSON");
         }
     }

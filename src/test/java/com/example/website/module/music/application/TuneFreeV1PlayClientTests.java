@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
+import java.time.OffsetDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -101,7 +102,7 @@ class TuneFreeV1PlayClientTests {
         PlayInfo info = client.play(MusicSource.QQ, "id1", MusicQuality.K320);
 
         assertNotNull(info.getPlayUrl());
-        verify(authSvc, times(1)).invalidate();
+        verify(authSvc, times(1)).invalidate(TOKEN);
         verify(authSvc, times(2)).getToken();
     }
 
@@ -116,11 +117,14 @@ class TuneFreeV1PlayClientTests {
 
     @Test
     void parsesExpireIso() {
-        String near = java.time.OffsetDateTime.now().plusHours(1).format(
+        OffsetDateTime now = OffsetDateTime.now();
+        String near = now.plusHours(1).format(
                 java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         Integer sec = TuneFreeV1PlayClient.parseExpire(near);
         assertNotNull(sec);
         org.junit.jupiter.api.Assertions.assertTrue(sec > 0 && sec <= 3600);
+        assertEquals(Integer.valueOf(0), TuneFreeV1PlayClient.parseExpire(now.minusHours(1).toString()));
+        assertNull(TuneFreeV1PlayClient.parseExpire(now.plusYears(100).toString()));
         assertNull(TuneFreeV1PlayClient.parseExpire("not-a-date"));
         assertNull(TuneFreeV1PlayClient.parseExpire(null));
     }

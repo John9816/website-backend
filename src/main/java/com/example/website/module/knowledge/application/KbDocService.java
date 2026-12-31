@@ -24,6 +24,7 @@ import com.example.website.module.knowledge.infrastructure.persistence.KbDocTagR
 import com.example.website.module.knowledge.infrastructure.persistence.KbDocVersionRepository;
 import com.example.website.module.knowledge.infrastructure.persistence.KbSpaceRepository;
 import com.example.website.module.knowledge.infrastructure.persistence.KbTagRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -329,7 +330,7 @@ public class KbDocService {
         if (json == null || json.isEmpty()) return;
         try {
             objectMapper.readTree(json);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
             throw new BusinessException(400, "contentJson is not valid JSON");
         }
     }

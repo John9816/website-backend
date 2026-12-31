@@ -38,7 +38,10 @@ public class TtmlLyricsClient {
                 if (bytes.length > LIMIT) return MISSING;
                 String xml = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
                 return valid(xml) ? new TtmlLyricsView(true, xml, "AMLL / lyrics.sayqz.com") : MISSING;
-            } catch (IOException | RuntimeException ex) { return MISSING; }
+            } catch (IOException | RuntimeException ex) {
+                // Network and XML parser failures both mean optional lyrics are unavailable.
+                return MISSING;
+            }
         });
     }
     static boolean valid(String xml) {
@@ -62,6 +65,14 @@ public class TtmlLyricsClient {
             }
             return lines > 0;
         } catch (XMLStreamException | IllegalArgumentException ex) { return false; }
-        finally { if (r != null) try { r.close(); } catch (XMLStreamException ignored) {} }
+        finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (XMLStreamException ignored) {
+                    // Closing an in-memory reader cannot change the validation result.
+                }
+            }
+        }
     }
 }

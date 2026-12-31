@@ -86,6 +86,7 @@ final class AiChatResponseParser {
         try {
             return objectMapper.readValue(text, MAP_TYPE);
         } catch (JsonProcessingException ignore) {
+            // Non-JSON chunks have no structured response fields.
             return null;
         }
     }
@@ -158,6 +159,7 @@ final class AiChatResponseParser {
             try {
                 expiresAt = Long.parseLong(((String) expiresAtObj).trim());
             } catch (NumberFormatException ignore) {
+                // An invalid expiry leaves the timestamp unknown.
                 expiresAt = null;
             }
         }
@@ -200,6 +202,7 @@ final class AiChatResponseParser {
             try {
                 return Integer.parseInt(((String) value).trim());
             } catch (NumberFormatException ignore) {
+                // Non-numeric optional fields are treated as absent.
                 return null;
             }
         }

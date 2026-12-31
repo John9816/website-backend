@@ -3,40 +3,46 @@ package com.example.website.module.ai.application;
 import com.example.website.common.BusinessException;
 import com.example.website.config.OkHttpConfig;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Data;
-import lombok.RequiredArgsConstructor;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
-import okio.BufferedSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.example.website.module.ai.application.AiText.hasText;
+
 @Service
-@RequiredArgsConstructor
 public class AiChatUpstreamClient {
 
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
-    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<Map<String, Object>>() {};
 
-    @Qualifier(OkHttpConfig.CLIENT_AI_UPSTREAM)
     private final OkHttpClient okHttpClient;
-    @Qualifier(OkHttpConfig.CLIENT_QUICK)
     private final OkHttpClient quickHttpClient;
     private final ObjectMapper objectMapper;
+    private final AiChatResponseParser parser;
+    private final AiChatStreamConsumer streamConsumer;
+
+    public AiChatUpstreamClient(@Qualifier(OkHttpConfig.CLIENT_AI_UPSTREAM) OkHttpClient okHttpClient,
+                                @Qualifier(OkHttpConfig.CLIENT_QUICK) OkHttpClient quickHttpClient,
+                                ObjectMapper objectMapper) {
+        this.okHttpClient = okHttpClient;
+        this.quickHttpClient = quickHttpClient;
+        this.objectMapper = objectMapper;
+        this.parser = new AiChatResponseParser(objectMapper);
+        this.streamConsumer = new AiChatStreamConsumer(parser);
+    }
 
     public ChatCompletionResult complete(String baseUrl,
                                          String apiKey,
@@ -112,34 +118,7 @@ public class AiChatUpstreamClient {
             throw new BusinessException(502, "Upstream AI API I/O failed: " + safeErrorDetail(e));
         }
 
-        if (!hasText(rawBody)) {
-            throw new BusinessException(502, "Empty response from upstream AI API (status=" + status + ")");
-        }
-
-        Map<String, Object> raw = readJsonOrThrow(rawBody, status);
-        throwIfUpstreamError(raw);
-        if (status >= 400) {
-            throw new BusinessException(502, "Upstream AI API returned " + status);
-        }
-
-        String content = extractAssistantContent(raw);
-        ChatAudioResult audio = extractAssistantAudio(raw, audioRequest);
-        if (!hasText(content)) {
-            content = extractAssistantReasoningContent(raw);
-        }
-        if (!hasText(content) && audio == null) {
-            throw new BusinessException(502, "Upstream returned no assistant content");
-        }
-
-        return new ChatCompletionResult(
-                firstText(raw.get("model"), model),
-                content == null ? "" : content,
-                extractFinishReason(raw),
-                extractUsageValue(raw, "prompt_tokens"),
-                extractUsageValue(raw, "completion_tokens"),
-                extractUsageValue(raw, "total_tokens"),
-                audio
-        );
+        return parser.parseCompletion(rawBody, status, model, audioRequest);
     }
 
     private RequestBody jsonBody(Map<String, Object> payload) {
@@ -192,7 +171,7 @@ public class AiChatUpstreamClient {
         final BusinessException[] error = {null};
 
         try (Response response = client.newCall(requestBuilder.build()).execute()) {
-            consumeStream(response, model, new StreamHandler() {
+            streamConsumer.consumeStream(response, model, new StreamHandler() {
                 @Override
                 public void onDelta(String delta) {
                     if (delta != null) {
@@ -302,28 +281,7 @@ public class AiChatUpstreamClient {
             throw new BusinessException(502, "Upstream speech API I/O failed: " + e.getMessage());
         }
 
-        if (rawBytes == null || rawBytes.length == 0) {
-            throw new BusinessException(502, "Empty response from upstream speech API (status=" + status + ")");
-        }
-        if (status >= 400 || isJsonContentType(contentType)) {
-            String rawText = new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8);
-            Map<String, Object> raw = tryReadJson(rawText);
-            if (raw != null) {
-                throwIfUpstreamError(raw);
-            }
-            if (status >= 400) {
-                throw new BusinessException(502, "Upstream speech API returned " + status);
-            }
-            throw new BusinessException(502, "Upstream speech API returned JSON instead of audio");
-        }
-
-        return new ChatAudioResult(
-                null,
-                Base64.getEncoder().encodeToString(rawBytes),
-                hasText(contentType) ? contentType : inferAudioMimeType(normalizedFormat, null),
-                null,
-                null
-        );
+        return parser.parseSpeech(rawBytes, status, contentType, normalizedFormat);
     }
 
     private Map<String, Object> buildPayload(String model,
@@ -382,7 +340,7 @@ public class AiChatUpstreamClient {
         try {
             Response response = call.execute();
             try {
-                consumeStream(response, model, handler);
+                streamConsumer.consumeStream(response, model, handler);
             } finally {
                 response.close();
             }
@@ -399,348 +357,12 @@ public class AiChatUpstreamClient {
         return call;
     }
 
-    private void consumeStream(Response response, String requestedModel, StreamHandler handler) throws IOException {
-        int status = response.code();
-        ResponseBody body = response.body();
-        if (status >= 400) {
-            String snippet = body == null ? "" : body.string();
-            Map<String, Object> raw = tryReadJson(snippet);
-            if (raw != null) {
-                try {
-                    throwIfUpstreamError(raw);
-                } catch (BusinessException ex) {
-                    handler.onError(ex);
-                    return;
-                }
-            }
-            handler.onError(new BusinessException(502, "Upstream AI API returned " + status));
-            return;
-        }
-        if (body == null) {
-            handler.onError(new BusinessException(502, "Empty streaming response from upstream AI API"));
-            return;
-        }
-
-        BufferedSource source = body.source();
-        // Keep assistant content and MiMo reasoning separate. Mixing them poisons JSON extraction
-        // (reasoning often contains braces before the real JSON object arrives).
-        StringBuilder contentAcc = new StringBuilder();
-        StringBuilder reasoningAcc = new StringBuilder();
-        String resolvedModel = requestedModel;
-        String finishReason = null;
-        Integer promptTokens = null;
-        Integer completionTokens = null;
-        Integer totalTokens = null;
-        boolean sawDone = false;
-
-        while (!source.exhausted()) {
-            String line = source.readUtf8Line();
-            if (line == null) {
-                break;
-            }
-            if (line.isEmpty() || line.startsWith(":")) {
-                continue;
-            }
-            if (!line.startsWith("data:")) {
-                continue;
-            }
-            String payload = line.substring("data:".length()).trim();
-            if (payload.isEmpty()) {
-                continue;
-            }
-            if ("[DONE]".equals(payload)) {
-                sawDone = true;
-                break;
-            }
-            Map<String, Object> chunk = tryReadJson(payload);
-            if (chunk == null) {
-                continue;
-            }
-            try {
-                throwIfUpstreamError(chunk);
-            } catch (BusinessException ex) {
-                handler.onError(ex);
-                return;
-            }
-            Object modelField = chunk.get("model");
-            if (modelField instanceof String && hasText((String) modelField)) {
-                resolvedModel = ((String) modelField).trim();
-            }
-            DeltaParts parts = extractDeltaParts(chunk);
-            // delta 可能是纯空格 token（如代码缩进、表格对齐），hasText 会误判为空而丢弃，
-            // 因此这里只跳过 null，空白内容照常累加与转发。
-            if (parts.content != null) {
-                contentAcc.append(parts.content);
-                handler.onDelta(parts.content);
-            }
-            if (parts.reasoning != null) {
-                reasoningAcc.append(parts.reasoning);
-            }
-            String finish = extractDeltaFinishReason(chunk);
-            if (hasText(finish)) {
-                finishReason = finish;
-            }
-            Object usageObj = chunk.get("usage");
-            if (usageObj instanceof Map) {
-                Integer p = readUsageInt((Map<?, ?>) usageObj, "prompt_tokens");
-                Integer c = readUsageInt((Map<?, ?>) usageObj, "completion_tokens");
-                Integer t = readUsageInt((Map<?, ?>) usageObj, "total_tokens");
-                if (p != null) promptTokens = p;
-                if (c != null) completionTokens = c;
-                if (t != null) totalTokens = t;
-            }
-        }
-
-        String finalContent = contentAcc.length() > 0
-                ? contentAcc.toString()
-                : reasoningAcc.toString();
-        if (!sawDone && finalContent.isEmpty()) {
-            handler.onError(new BusinessException(502, "Upstream returned no assistant content"));
-            return;
-        }
-        handler.onUsage(promptTokens, completionTokens, totalTokens);
-        handler.onFinish(finishReason, finalContent, resolvedModel);
-    }
-
-    @SuppressWarnings("unchecked")
-    private DeltaParts extractDeltaParts(Map<String, Object> chunk) {
-        Object choicesObj = chunk.get("choices");
-        if (!(choicesObj instanceof List)) {
-            return DeltaParts.empty();
-        }
-        List<?> choices = (List<?>) choicesObj;
-        if (choices.isEmpty() || !(choices.get(0) instanceof Map)) {
-            return DeltaParts.empty();
-        }
-        Object deltaObj = ((Map<String, Object>) choices.get(0)).get("delta");
-        if (!(deltaObj instanceof Map)) {
-            return DeltaParts.empty();
-        }
-        Map<String, Object> delta = (Map<String, Object>) deltaObj;
-        return new DeltaParts(
-                normalizeContent(delta.get("content"), true),
-                normalizeContent(delta.get("reasoning_content"), true)
-        );
-    }
-
-    private static final class DeltaParts {
-        private final String content;
-        private final String reasoning;
-
-        private DeltaParts(String content, String reasoning) {
-            this.content = content;
-            this.reasoning = reasoning;
-        }
-
-        private static DeltaParts empty() {
-            return new DeltaParts(null, null);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractDeltaFinishReason(Map<String, Object> chunk) {
-        Object choicesObj = chunk.get("choices");
-        if (!(choicesObj instanceof List)) {
-            return null;
-        }
-        List<?> choices = (List<?>) choicesObj;
-        if (choices.isEmpty() || !(choices.get(0) instanceof Map)) {
-            return null;
-        }
-        Object finish = ((Map<String, Object>) choices.get(0)).get("finish_reason");
-        return finish instanceof String ? ((String) finish).trim() : null;
-    }
-
-    private Integer readUsageInt(Map<?, ?> usage, String key) {
-        Object value = usage.get(key);
-        if (value instanceof Number) {
-            return ((Number) value).intValue();
-        }
-        if (value instanceof String) {
-            try {
-                return Integer.parseInt(((String) value).trim());
-            } catch (NumberFormatException ignore) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private Map<String, Object> tryReadJson(String text) {
-        if (text == null || text.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(text, MAP_TYPE);
-        } catch (JsonProcessingException ignore) {
-            return null;
-        }
-    }
-
     private String writeJson(Map<String, Object> payload) {
         try {
             return objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new BusinessException(500, "Failed to serialize AI request: " + e.getOriginalMessage());
         }
-    }
-
-    private Map<String, Object> readJsonOrThrow(String rawBody, int status) {
-        try {
-            return objectMapper.readValue(rawBody, MAP_TYPE);
-        } catch (JsonProcessingException e) {
-            throw new BusinessException(502, "Invalid JSON from upstream AI API (status=" + status + ")");
-        }
-    }
-
-    private void throwIfUpstreamError(Map<String, Object> raw) {
-        Object errorObj = raw.get("error");
-        if (!(errorObj instanceof Map)) {
-            return;
-        }
-        Map<?, ?> error = (Map<?, ?>) errorObj;
-        String message = firstText(error.get("message"), error.get("code"), "Unknown upstream error");
-        String detail = firstText(error.get("param"), null);
-        if (hasText(detail)) {
-            message = message + " (" + detail + ")";
-        }
-        throw new BusinessException(502, "Upstream error: " + message);
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractAssistantContent(Map<String, Object> raw) {
-        Object messageObj = extractAssistantMessageObject(raw);
-        if (!(messageObj instanceof Map)) {
-            return null;
-        }
-        Object contentObj = ((Map<String, Object>) messageObj).get("content");
-        return normalizeContent(contentObj);
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractAssistantReasoningContent(Map<String, Object> raw) {
-        Object messageObj = extractAssistantMessageObject(raw);
-        if (!(messageObj instanceof Map)) {
-            return null;
-        }
-        return firstText(((Map<String, Object>) messageObj).get("reasoning_content"), null);
-    }
-
-    @SuppressWarnings("unchecked")
-    private ChatAudioResult extractAssistantAudio(Map<String, Object> raw, ChatAudioRequest audioRequest) {
-        Object messageObj = extractAssistantMessageObject(raw);
-        if (!(messageObj instanceof Map)) {
-            return null;
-        }
-        Object audioObj = ((Map<String, Object>) messageObj).get("audio");
-        if (!(audioObj instanceof Map)) {
-            return null;
-        }
-        Map<String, Object> audio = (Map<String, Object>) audioObj;
-        String data = firstText(audio.get("data"), null);
-        if (!hasText(data)) {
-            return null;
-        }
-        String mimeType = inferAudioMimeType(
-                audioRequest == null ? null : audioRequest.getFormat(),
-                data
-        );
-        Long expiresAt = null;
-        Object expiresAtObj = audio.get("expires_at");
-        if (expiresAtObj instanceof Number) {
-            expiresAt = ((Number) expiresAtObj).longValue();
-        } else if (expiresAtObj instanceof String) {
-            try {
-                expiresAt = Long.parseLong(((String) expiresAtObj).trim());
-            } catch (NumberFormatException ignore) {
-                expiresAt = null;
-            }
-        }
-        return new ChatAudioResult(
-                firstText(audio.get("id"), null),
-                data,
-                mimeType,
-                expiresAt,
-                firstText(audio.get("transcript"), null)
-        );
-    }
-
-    @SuppressWarnings("unchecked")
-    private String extractFinishReason(Map<String, Object> raw) {
-        Object choicesObj = raw.get("choices");
-        if (!(choicesObj instanceof List)) {
-            return null;
-        }
-        List<?> choices = (List<?>) choicesObj;
-        if (choices.isEmpty() || !(choices.get(0) instanceof Map)) {
-            return null;
-        }
-        return firstText(((Map<String, Object>) choices.get(0)).get("finish_reason"), null);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Integer extractUsageValue(Map<String, Object> raw, String key) {
-        Object usageObj = raw.get("usage");
-        if (!(usageObj instanceof Map)) {
-            return null;
-        }
-        Object value = ((Map<String, Object>) usageObj).get(key);
-        if (value instanceof Number) {
-            return ((Number) value).intValue();
-        }
-        if (value instanceof String) {
-            try {
-                return Integer.parseInt(((String) value).trim());
-            } catch (NumberFormatException ignore) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private String normalizeContent(Object contentObj) {
-        return normalizeContent(contentObj, false);
-    }
-
-    @SuppressWarnings("unchecked")
-    private String normalizeContent(Object contentObj, boolean preserveWhitespace) {
-        if (contentObj instanceof String) {
-            String text = (String) contentObj;
-            return preserveWhitespace ? text : text.trim();
-        }
-        if (!(contentObj instanceof List)) {
-            return contentObj == null ? null : contentObj.toString();
-        }
-        StringBuilder builder = new StringBuilder();
-        for (Object item : (List<Object>) contentObj) {
-            String text = null;
-            if (item instanceof String) {
-                text = item.toString();
-            } else if (item instanceof Map) {
-                Map<String, Object> part = (Map<String, Object>) item;
-                text = firstText(part.get("text"), part.get("content"));
-            }
-            if (hasText(text)) {
-                if (builder.length() > 0) {
-                    builder.append('\n');
-                }
-                builder.append(preserveWhitespace ? text : text.trim());
-            }
-        }
-        return builder.length() == 0 ? null : builder.toString();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Object extractAssistantMessageObject(Map<String, Object> raw) {
-        Object choicesObj = raw.get("choices");
-        if (!(choicesObj instanceof List)) {
-            return null;
-        }
-        List<?> choices = (List<?>) choicesObj;
-        if (choices.isEmpty() || !(choices.get(0) instanceof Map)) {
-            return null;
-        }
-        return ((Map<String, Object>) choices.get(0)).get("message");
     }
 
     private String resolveChatCompletionsUrl(String baseUrl) {
@@ -774,60 +396,12 @@ public class AiChatUpstreamClient {
         return normalized + "/audio/speech";
     }
 
-    private String firstText(Object primary, Object fallback) {
-        return firstText(primary, fallback, null);
-    }
-
-    private String firstText(Object primary, Object fallback, String defaultValue) {
-        if (primary instanceof String && hasText((String) primary)) {
-            return ((String) primary).trim();
-        }
-        if (primary != null && !(primary instanceof String)) {
-            return primary.toString();
-        }
-        if (fallback instanceof String && hasText((String) fallback)) {
-            return ((String) fallback).trim();
-        }
-        if (fallback != null && !(fallback instanceof String)) {
-            return fallback.toString();
-        }
-        return defaultValue;
-    }
-
-    private boolean hasText(String text) {
-        return text != null && !text.trim().isEmpty();
-    }
-
-    private String inferAudioMimeType(String format, String base64Data) {
-        String normalized = format == null ? null : format.trim().toLowerCase(Locale.ROOT);
-        if ("wav".equals(normalized)) {
-            return "audio/wav";
-        }
-        if ("mp3".equals(normalized)) {
-            return "audio/mpeg";
-        }
-        if ("flac".equals(normalized)) {
-            return "audio/flac";
-        }
-        if ("ogg".equals(normalized) || "opus".equals(normalized)) {
-            return "audio/ogg";
-        }
-        if (base64Data != null && base64Data.startsWith("UklGR")) {
-            return "audio/wav";
-        }
-        return "application/octet-stream";
-    }
-
     private String normalizeSpeechFormat(String format) {
         String normalized = format == null ? null : format.trim().toLowerCase(Locale.ROOT);
         if (!hasText(normalized)) {
             return "mp3";
         }
         return normalized;
-    }
-
-    private boolean isJsonContentType(String contentType) {
-        return contentType != null && contentType.toLowerCase(Locale.ROOT).contains("json");
     }
 
     @Data

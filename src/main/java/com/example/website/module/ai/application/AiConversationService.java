@@ -1,7 +1,5 @@
 package com.example.website.module.ai.application;
 
-import com.example.website.module.settings.application.SysConfigService;
-
 import com.example.website.common.BusinessException;
 import com.example.website.module.ai.api.dto.AiChatMessageView;
 import com.example.website.module.ai.api.dto.AiConversationCreateRequest;
@@ -12,14 +10,15 @@ import com.example.website.module.ai.api.dto.AiModelView;
 import com.example.website.module.ai.api.dto.AiTtsRequest;
 import com.example.website.module.ai.api.dto.AiVoiceView;
 import com.example.website.module.ai.api.dto.MessageAudioRegenerateRequest;
-import com.example.website.shared.dto.PageView;
+import com.example.website.module.ai.application.AiMessageContentBuilder.InputAudioPayload;
 import com.example.website.module.ai.domain.AiChatMessage;
 import com.example.website.module.ai.domain.AiConversation;
 import com.example.website.module.ai.infrastructure.persistence.AiChatMessageRepository;
 import com.example.website.module.ai.infrastructure.persistence.AiConversationRepository;
+import com.example.website.module.settings.application.SysConfigService;
+import com.example.website.shared.dto.PageView;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,23 +29,16 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
+
+import static com.example.website.module.ai.application.AiText.hasText;
+import static com.example.website.module.ai.application.AiText.trimToNull;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class AiConversationService {
 
@@ -61,34 +53,34 @@ public class AiConversationService {
     private static final int HISTORY_WINDOW_SIZE = 20;
     private static final String DEFAULT_TITLE = "\u65B0\u5BF9\u8BDD";
     private static final String AUDIO_ONLY_TITLE = "\u8BED\u97F3\u6D88\u606F";
-    private static final String AUDIO_ONLY_PLACEHOLDER = "[Audio message]";
     private static final int TITLE_PREVIEW_LENGTH = 40;
     private static final int MESSAGE_PREVIEW_LENGTH = 160;
-    private static final String DEFAULT_AUDIO_FORMAT = "wav";
-    private static final String DEFAULT_VOICES = "alloy|Alloy,nova|Nova,echo|Echo,fable|Fable,onyx|Onyx,shimmer|Shimmer";
-    private static final List<String> FALLBACK_MODELS = Arrays.asList(
-            "mimo-v2.5-pro",
-            "mimo-v2.5",
-            "mimo-v2.5-tts",
-            "mimo-v2.5-tts-voicedesign",
-            "mimo-v2.5-tts-voiceclone",
-            "mimo-v2-pro",
-            "mimo-v2-flash",
-            "mimo-v2-omni",
-            "mimo-v2-tts"
-    );
 
     private final AiConversationRepository conversationRepository;
     private final AiChatMessageRepository messageRepository;
     private final SysConfigService configService;
     private final AiChatUpstreamClient upstreamClient;
     private final TransactionTemplate transactionTemplate;
+    private final AiModelCatalog modelCatalog;
+    private final AiAudioService audioService;
+    private final AiMessageContentBuilder contentBuilder = new AiMessageContentBuilder();
+
+    public AiConversationService(AiConversationRepository conversationRepository,
+                                 AiChatMessageRepository messageRepository,
+                                 SysConfigService configService,
+                                 AiChatUpstreamClient upstreamClient,
+                                 TransactionTemplate transactionTemplate) {
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
+        this.configService = configService;
+        this.upstreamClient = upstreamClient;
+        this.transactionTemplate = transactionTemplate;
+        this.modelCatalog = new AiModelCatalog(configService);
+        this.audioService = new AiAudioService(configService, upstreamClient, modelCatalog);
+    }
 
     public List<AiModelView> listModels() {
-        String defaultModel = getDefaultModel();
-        return getSupportedModels().stream()
-                .map(model -> new AiModelView(model, model.equals(defaultModel), describeCapabilities(model)))
-                .collect(Collectors.toList());
+        return modelCatalog.listModels();
     }
 
     public PageView<AiConversationView> listConversations(Long userId, int page, int size) {
@@ -122,20 +114,7 @@ public class AiConversationService {
         AiChatMessage message = messageRepository.findById(messageId)
                 .orElseThrow(() -> new BusinessException(404, "Message not found"));
         requireConversation(userId, message.getConversationId());
-        String audioData = trimToNull(message.getAudioData());
-        if (audioData == null) {
-            throw new BusinessException(404, "Message audio not found");
-        }
-        try {
-            byte[] bytes = Base64.getDecoder().decode(audioData);
-            return new MessageAudioResponse(
-                    bytes,
-                    trimToNull(message.getAudioMimeType()) == null ? "application/octet-stream" : message.getAudioMimeType(),
-                    "message-" + messageId + fileExtension(message.getAudioMimeType())
-            );
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException(500, "Stored audio data is invalid");
-        }
+        return audioService.decodeMessageAudio(message, messageId);
     }
 
     public AiConversationView createConversation(Long userId, AiConversationCreateRequest req) {
@@ -144,7 +123,7 @@ public class AiConversationService {
             AiConversation conversation = new AiConversation();
             conversation.setUserId(userId);
             conversation.setTitle(hasText(req.getTitle()) ? req.getTitle().trim() : DEFAULT_TITLE);
-            conversation.setModel(resolveRequestedChatModel(req.getModel(), null));
+            conversation.setModel(modelCatalog.resolveRequestedChatModel(req.getModel(), null));
             conversation.setLastMessageAt(now);
             return AiConversationView.from(conversationRepository.save(conversation));
         });
@@ -153,22 +132,16 @@ public class AiConversationService {
     public AiConversationReplyView sendMessage(Long userId, Long conversationId, AiConversationSendRequest req) {
         AiConversation current = requireConversation(userId, conversationId);
         String requestedContent = trimToNull(req.getContent());
-        InputAudioPayload inputAudio = parseInputAudio(req.getInputAudioData());
-        String chatModel = resolveRequestedChatModel(req.getModel(), current.getModel());
+        InputAudioPayload inputAudio = contentBuilder.parseInputAudio(req.getInputAudioData());
+        String chatModel = modelCatalog.resolveRequestedChatModel(req.getModel(), current.getModel());
 
-        if (inputAudio != null && !supportsAudioInput(chatModel)) {
+        if (inputAudio != null && !modelCatalog.supportsAudioInput(chatModel)) {
             throw new BusinessException(400, "Model does not support audio input: " + chatModel);
         }
 
-        List<AiChatMessage> existingMessages = loadRecentHistory(conversationId);
-        List<AiChatUpstreamClient.ChatMessage> upstreamMessages = buildHistoryMessages(
-                existingMessages,
-                supportsAudioInput(chatModel)
+        List<AiChatUpstreamClient.ChatMessage> upstreamMessages = contentBuilder.buildMessages(
+                loadRecentHistory(conversationId), requestedContent, inputAudio, modelCatalog.supportsAudioInput(chatModel)
         );
-        upstreamMessages.add(new AiChatUpstreamClient.ChatMessage(
-                AiChatMessage.ROLE_USER,
-                buildUserContent(requestedContent, inputAudio, supportsAudioInput(chatModel))
-        ));
 
         AiChatUpstreamClient.ChatCompletionResult chatResult = upstreamClient.complete(
                 configService.getValueOrThrow(CFG_BASE_URL),
@@ -185,8 +158,8 @@ public class AiConversationService {
         String ttsModel = null;
         AiChatUpstreamClient.ChatAudioResult responseAudio = null;
         if (req.isResponseAudio() || hasText(req.getTtsModel())) {
-            ttsModel = resolveRequestedAudioModel(req.getTtsModel());
-            responseAudio = synthesizeAssistantAudio(assistantText, ttsModel, req);
+            ttsModel = modelCatalog.resolveRequestedAudioModel(req.getTtsModel());
+            responseAudio = audioService.synthesizeAssistantAudio(assistantText, ttsModel, req);
         }
 
         boolean firstTurn = messageRepository.countByConversationId(conversationId) == 0;
@@ -217,24 +190,18 @@ public class AiConversationService {
                               Executor executor) {
         AiConversation current = requireConversation(userId, conversationId);
         String requestedContent = trimToNull(req.getContent());
-        InputAudioPayload inputAudio = parseInputAudio(req.getInputAudioData());
-        String chatModel = resolveRequestedChatModel(req.getModel(), current.getModel());
-        if (inputAudio != null && !supportsAudioInput(chatModel)) {
+        InputAudioPayload inputAudio = contentBuilder.parseInputAudio(req.getInputAudioData());
+        String chatModel = modelCatalog.resolveRequestedChatModel(req.getModel(), current.getModel());
+        if (inputAudio != null && !modelCatalog.supportsAudioInput(chatModel)) {
             throw new BusinessException(400, "Model does not support audio input: " + chatModel);
         }
 
         boolean wantsAudio = req.isResponseAudio() || hasText(req.getTtsModel());
-        String resolvedTtsModel = wantsAudio ? resolveRequestedAudioModel(req.getTtsModel()) : null;
+        String resolvedTtsModel = wantsAudio ? modelCatalog.resolveRequestedAudioModel(req.getTtsModel()) : null;
 
-        List<AiChatMessage> existingMessages = loadRecentHistory(conversationId);
-        List<AiChatUpstreamClient.ChatMessage> upstreamMessages = buildHistoryMessages(
-                existingMessages,
-                supportsAudioInput(chatModel)
+        List<AiChatUpstreamClient.ChatMessage> upstreamMessages = contentBuilder.buildMessages(
+                loadRecentHistory(conversationId), requestedContent, inputAudio, modelCatalog.supportsAudioInput(chatModel)
         );
-        upstreamMessages.add(new AiChatUpstreamClient.ChatMessage(
-                AiChatMessage.ROLE_USER,
-                buildUserContent(requestedContent, inputAudio, supportsAudioInput(chatModel))
-        ));
 
         boolean firstTurn = messageRepository.countByConversationId(conversationId) == 0;
         String baseUrl = configService.getValueOrThrow(CFG_BASE_URL);
@@ -334,7 +301,7 @@ public class AiConversationService {
                 if (wantsAudio) {
                     ttsModel = resolvedTtsModel;
                     try {
-                        responseAudio = synthesizeAssistantAudio(assistantText, ttsModel, req);
+                        responseAudio = audioService.synthesizeAssistantAudio(assistantText, ttsModel, req);
                     } catch (BusinessException ex) {
                         ttsFailure = ex;
                     } catch (RuntimeException ex) {
@@ -410,51 +377,12 @@ public class AiConversationService {
         volatile boolean clientGone;
     }
 
-    private AiChatUpstreamClient.ChatAudioResult synthesizeAssistantAudio(String assistantText,
-                                                                          String ttsModel,
-                                                                          AiConversationSendRequest req) {
-        return synthesizeAudio(assistantText, ttsModel, req.getTtsVoice(), req.getTtsFormat(), req.getTtsPrompt());
-    }
-
-    private AiChatUpstreamClient.ChatAudioResult synthesizeAudio(String text,
-                                                                 String ttsModel,
-                                                                 String ttsVoice,
-                                                                 String ttsFormat,
-                                                                 String ttsPrompt) {
-        String input = buildSpeechInput(text, ttsPrompt);
-        return upstreamClient.createSpeech(
-                configService.getValueOrThrow(CFG_BASE_URL),
-                configService.getValue(CFG_API_KEY).orElse(""),
-                ttsModel,
-                input,
-                trimToNull(ttsVoice),
-                normalizeAudioFormat(ttsFormat),
-                null
-        );
-    }
-
     public List<AiVoiceView> listVoices() {
-        return getConfiguredVoices();
+        return audioService.listVoices();
     }
 
     public MessageAudioResponse synthesizeText(AiTtsRequest req) {
-        String text = trimToNull(req.getText());
-        if (text == null) {
-            throw new BusinessException(400, "text is required");
-        }
-        String ttsModel = resolveRequestedAudioModel(req.getTtsModel());
-        AiChatUpstreamClient.ChatAudioResult audio = synthesizeAudio(
-                text, ttsModel, req.getTtsVoice(), req.getTtsFormat(), req.getTtsPrompt()
-        );
-        try {
-            byte[] bytes = Base64.getDecoder().decode(audio.getData());
-            String mimeType = trimToNull(audio.getMimeType()) == null
-                    ? "application/octet-stream" : audio.getMimeType();
-            String filename = "tts" + fileExtension(mimeType);
-            return new MessageAudioResponse(bytes, mimeType, filename);
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException(502, "Upstream audio data is invalid");
-        }
+        return audioService.synthesizeText(req);
     }
 
     public AiChatMessageView regenerateMessageAudio(Long userId,
@@ -471,8 +399,8 @@ public class AiConversationService {
             throw new BusinessException(400, "Message has no text content to synthesize");
         }
         MessageAudioRegenerateRequest payload = req == null ? new MessageAudioRegenerateRequest() : req;
-        String ttsModel = resolveRequestedAudioModel(payload.getTtsModel());
-        AiChatUpstreamClient.ChatAudioResult audio = synthesizeAudio(
+        String ttsModel = modelCatalog.resolveRequestedAudioModel(payload.getTtsModel());
+        AiChatUpstreamClient.ChatAudioResult audio = audioService.synthesizeAudio(
                 text, ttsModel, payload.getTtsVoice(), payload.getTtsFormat(), payload.getTtsPrompt()
         );
         AiChatMessage saved = transactionTemplate.execute(status -> {
@@ -486,34 +414,6 @@ public class AiConversationService {
             return messageRepository.save(current);
         });
         return AiChatMessageView.from(saved);
-    }
-
-    private List<AiVoiceView> getConfiguredVoices() {
-        String configured = configService.getValue(CFG_VOICES).orElse(DEFAULT_VOICES);
-        List<AiVoiceView> voices = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-        for (String entry : configured.split("[,\\r\\n]+")) {
-            String trimmed = trimToNull(entry);
-            if (trimmed == null) {
-                continue;
-            }
-            int sep = trimmed.indexOf('|');
-            String id = sep < 0 ? trimmed : trimToNull(trimmed.substring(0, sep));
-            String label = sep < 0 ? trimmed : trimToNull(trimmed.substring(sep + 1));
-            if (id == null) {
-                continue;
-            }
-            if (label == null) {
-                label = id;
-            }
-            if (seen.add(id)) {
-                voices.add(new AiVoiceView(id, label));
-            }
-        }
-        if (voices.isEmpty()) {
-            throw new BusinessException(500, "No AI voices configured");
-        }
-        return voices;
     }
 
     private PersistedTurn persistSuccessfulTurn(Long userId,
@@ -562,88 +462,6 @@ public class AiConversationService {
         });
     }
 
-    private List<AiChatUpstreamClient.ChatMessage> buildHistoryMessages(List<AiChatMessage> existingMessages,
-                                                                        boolean includeAudioInputs) {
-        List<AiChatUpstreamClient.ChatMessage> messages = new ArrayList<>();
-        for (AiChatMessage message : existingMessages) {
-            boolean attachAudio = includeAudioInputs && AiChatMessage.ROLE_USER.equals(message.getRole()) && hasStoredAudio(message);
-            messages.add(new AiChatUpstreamClient.ChatMessage(
-                    message.getRole(),
-                    buildStoredMessageContent(message, attachAudio)
-            ));
-        }
-        return messages;
-    }
-
-    private Object buildStoredMessageContent(AiChatMessage message, boolean attachAudio) {
-        String text = trimToNull(message.getContent());
-        if (!attachAudio) {
-            return text == null ? (hasStoredAudio(message) ? AUDIO_ONLY_PLACEHOLDER : "") : text;
-        }
-        List<Map<String, Object>> parts = new ArrayList<>();
-        if (text != null) {
-            parts.add(textPart(text));
-        }
-        parts.add(inputAudioPart(buildStoredAudioInputData(message)));
-        return parts;
-    }
-
-    private Object buildUserContent(String text, InputAudioPayload inputAudio, boolean supportsAudioInput) {
-        if (inputAudio == null) {
-            return text == null ? "" : text;
-        }
-        if (!supportsAudioInput) {
-            return text == null ? AUDIO_ONLY_PLACEHOLDER : text;
-        }
-        List<Map<String, Object>> parts = new ArrayList<>();
-        if (text != null) {
-            parts.add(textPart(text));
-        }
-        parts.add(inputAudioPart(inputAudio.getUpstreamData()));
-        return parts;
-    }
-
-    private Map<String, Object> textPart(String text) {
-        Map<String, Object> part = new LinkedHashMap<>();
-        part.put("type", "text");
-        part.put("text", text);
-        return part;
-    }
-
-    private Map<String, Object> inputAudioPart(String data) {
-        Map<String, Object> inputAudio = new LinkedHashMap<>();
-        inputAudio.put("data", data);
-        Map<String, Object> part = new LinkedHashMap<>();
-        part.put("type", "input_audio");
-        part.put("input_audio", inputAudio);
-        return part;
-    }
-
-    private InputAudioPayload parseInputAudio(String raw) {
-        String value = trimToNull(raw);
-        if (value == null) {
-            return null;
-        }
-        if (value.startsWith("http://") || value.startsWith("https://")) {
-            return new InputAudioPayload(value, null, null, value);
-        }
-        String lower = value.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("data:audio/")) {
-            int comma = value.indexOf(',');
-            int base64Marker = lower.indexOf(";base64,");
-            if (comma < 0 || base64Marker < 0 || base64Marker > comma) {
-                throw new BusinessException(400, "inputAudioData must be a valid data:audio/...;base64,... value");
-            }
-            String mimeType = value.substring("data:".length(), base64Marker);
-            String data = value.substring(comma + 1);
-            if (!hasText(data)) {
-                throw new BusinessException(400, "inputAudioData must contain base64 audio data");
-            }
-            return new InputAudioPayload(null, data, mimeType, value);
-        }
-        throw new BusinessException(400, "inputAudioData must be a public URL or data:audio/...;base64,...");
-    }
-
     private void applyInputAudio(AiChatMessage message, InputAudioPayload inputAudio) {
         if (inputAudio == null) {
             return;
@@ -665,20 +483,6 @@ public class AiConversationService {
         message.setAudioExternalId(responseAudio.getId());
     }
 
-    private boolean hasStoredAudio(AiChatMessage message) {
-        return hasText(message.getAudioSourceUrl()) || hasText(message.getAudioData());
-    }
-
-    private String buildStoredAudioInputData(AiChatMessage message) {
-        if (hasText(message.getAudioSourceUrl())) {
-            return message.getAudioSourceUrl().trim();
-        }
-        if (hasText(message.getAudioData()) && hasText(message.getAudioMimeType())) {
-            return "data:" + message.getAudioMimeType().trim() + ";base64," + message.getAudioData().trim();
-        }
-        throw new BusinessException(500, "Stored audio message is incomplete");
-    }
-
     private String buildInitialTitle(String userContent, InputAudioPayload inputAudio) {
         if (hasText(userContent)) {
             return buildPreview(userContent, TITLE_PREVIEW_LENGTH);
@@ -692,171 +496,6 @@ public class AiConversationService {
     private AiConversation requireConversation(Long userId, Long conversationId) {
         return conversationRepository.findByIdAndUserId(conversationId, userId)
                 .orElseThrow(() -> new BusinessException(404, "Conversation not found"));
-    }
-
-    private String resolveRequestedChatModel(String requestedModel, String fallbackModel) {
-        String requested = trimToNull(requestedModel);
-        if (requested != null) {
-            if (!getSupportedModels().contains(requested)) {
-                throw new BusinessException(400, "Unsupported model: " + requested);
-            }
-            if (!supportsTextChat(requested)) {
-                throw new BusinessException(400, "Model does not support text dialogue: " + requested);
-            }
-            return requested;
-        }
-
-        String fallback = trimToNull(fallbackModel);
-        if (fallback != null && getSupportedModels().contains(fallback) && supportsTextChat(fallback)) {
-            return fallback;
-        }
-
-        String configured = resolveConfiguredModel();
-        if (!supportsTextChat(configured)) {
-            throw new BusinessException(500, "Configured default model does not support text dialogue: " + configured);
-        }
-        return configured;
-    }
-
-    private String resolveRequestedAudioModel(String requestedModel) {
-        String model = trimToNull(requestedModel);
-        if (model == null) {
-            String configured = getDefaultAudioModel();
-            if (!getSupportedModels().contains(configured)) {
-                throw new BusinessException(500, "Configured default audio model is not allowed: " + configured);
-            }
-            if (!supportsAudioOutput(configured)) {
-                throw new BusinessException(500, "Configured default audio model does not support audio output: " + configured);
-            }
-            model = configured;
-        }
-        if (!getSupportedModels().contains(model)) {
-            throw new BusinessException(400, "Unsupported model: " + model);
-        }
-        if (!supportsAudioOutput(model)) {
-            throw new BusinessException(400, "Model does not support audio output: " + model);
-        }
-        return model;
-    }
-
-    private String resolveConfiguredModel() {
-        List<String> supportedModels = getSupportedModels();
-        String model = getDefaultModel();
-        if (!supportedModels.contains(model)) {
-            throw new BusinessException(500, "Configured default model is not allowed: " + model);
-        }
-        return model;
-    }
-
-    private List<String> getSupportedModels() {
-        String configured = configService.getValue(CFG_MODELS).orElse(String.join(",", FALLBACK_MODELS));
-        List<String> models = Arrays.stream(configured.split("[,\\r\\n]+"))
-                .map(this::trimToNull)
-                .filter(this::hasText)
-                .distinct()
-                .collect(Collectors.toList());
-        if (models.isEmpty()) {
-            throw new BusinessException(500, "No AI models configured");
-        }
-        return models;
-    }
-
-    private String getDefaultModel() {
-        String configured = trimToNull(configService.getValue(CFG_DEFAULT_MODEL).orElse(null));
-        if (configured != null) {
-            return configured;
-        }
-        return FALLBACK_MODELS.get(0);
-    }
-
-    private String getDefaultAudioModel() {
-        String configured = trimToNull(configService.getValue(CFG_DEFAULT_AUDIO_MODEL).orElse(null));
-        if (configured != null) {
-            return configured;
-        }
-        for (String model : getSupportedModels()) {
-            if (supportsAudioOutput(model)) {
-                return model;
-            }
-        }
-        throw new BusinessException(500, "No audio output model configured");
-    }
-
-    private List<String> describeCapabilities(String model) {
-        if (!hasText(model)) {
-            return Collections.singletonList("text_chat");
-        }
-        Set<String> capabilities = new LinkedHashSet<>();
-        if (supportsTextChat(model)) {
-            capabilities.add("text_chat");
-        }
-        if (supportsAudioInput(model)) {
-            capabilities.add("audio_input");
-        }
-        if (supportsAudioOutput(model)) {
-            capabilities.add("audio_output");
-        }
-        if (supportsVoiceCustomization(model)) {
-            capabilities.add("voice_customization");
-        }
-        return new ArrayList<>(capabilities);
-    }
-
-    private boolean supportsTextChat(String model) {
-        String normalized = normalizeModel(model);
-        return normalized != null && !normalized.contains("tts");
-    }
-
-    private boolean supportsAudioInput(String model) {
-        String normalized = normalizeModel(model);
-        return "mimo-v2-omni".equals(normalized) || "mimo-v2.5".equals(normalized);
-    }
-
-    private boolean supportsAudioOutput(String model) {
-        String normalized = normalizeModel(model);
-        return normalized != null && normalized.contains("tts");
-    }
-
-    private boolean supportsVoiceCustomization(String model) {
-        String normalized = normalizeModel(model);
-        return normalized != null
-                && (normalized.contains("voiceclone") || normalized.contains("voicedesign"));
-    }
-
-    private String normalizeModel(String model) {
-        return model == null ? null : model.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private String normalizeAudioFormat(String audioFormat) {
-        String format = trimToNull(audioFormat);
-        return format == null ? DEFAULT_AUDIO_FORMAT : format.toLowerCase(Locale.ROOT);
-    }
-
-    private String buildSpeechInput(String text, String ttsPrompt) {
-        String prompt = trimToNull(ttsPrompt);
-        if (prompt == null) {
-            return text;
-        }
-        return prompt + "\n\n" + text;
-    }
-
-    private String fileExtension(String mimeType) {
-        if (mimeType == null) {
-            return ".bin";
-        }
-        if ("audio/wav".equalsIgnoreCase(mimeType)) {
-            return ".wav";
-        }
-        if ("audio/mpeg".equalsIgnoreCase(mimeType)) {
-            return ".mp3";
-        }
-        if ("audio/flac".equalsIgnoreCase(mimeType)) {
-            return ".flac";
-        }
-        if ("audio/ogg".equalsIgnoreCase(mimeType)) {
-            return ".ogg";
-        }
-        return ".bin";
     }
 
     private int safePage(int page) {
@@ -896,33 +535,12 @@ public class AiConversationService {
         return compact.substring(0, maxLength) + "...";
     }
 
-    private String trimToNull(String text) {
-        if (text == null) {
-            return null;
-        }
-        String trimmed = text.trim();
-        return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private boolean hasText(String text) {
-        return trimToNull(text) != null;
-    }
-
     @Getter
     @AllArgsConstructor
     private static class PersistedTurn {
         private final AiConversation conversation;
         private final AiChatMessage userMessage;
         private final AiChatMessage assistantMessage;
-    }
-
-    @Getter
-    @AllArgsConstructor
-    private static class InputAudioPayload {
-        private final String sourceUrl;
-        private final String base64Data;
-        private final String mimeType;
-        private final String upstreamData;
     }
 
     @Getter

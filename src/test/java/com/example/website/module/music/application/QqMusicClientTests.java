@@ -6,7 +6,9 @@ import com.example.website.module.music.api.dto.ArtistWorksView;
 import com.example.website.module.music.api.dto.MusicQuality;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.PlayInfo;
+import com.example.website.module.music.api.dto.PlaylistDetailView;
 import com.example.website.module.music.api.dto.PlaylistListView;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.Interceptor;
 import okhttp3.MediaType;
@@ -190,6 +192,48 @@ class QqMusicClientTests {
                 play.getPlayUrl());
         assertEquals("flac", play.getRequestedQuality());
         assertEquals("320k", play.getActualQuality());
+    }
+
+    @Test
+    void songInfoStillReadsTrackWhenMusicUReportsAnError() {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> response(chain,
+                "{\"code\":1,\"req_1\":{\"code\":1,\"data\":{\"track_info\":{\"title\":\"Track\"}}}}"))
+                .build();
+        QqMusicClient qq = new QqMusicClient(client, new ObjectMapper());
+        assertEquals("Track", qq.fetchSongInfo("song-mid").getName());
+    }
+
+    @Test
+    void legacyPrivacyErrorRetriesDissInfoWithNativePagination() {
+        List<String> hosts = new ArrayList<>();
+        ObjectMapper mapper = new ObjectMapper();
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            hosts.add(chain.request().url().host());
+            if (hosts.size() == 1) {
+                assertEquals("123", chain.request().url().queryParameter("disstid"));
+                return response(chain, "callback({\"code\":0,\"subcode\":4000,\"msg\":\"check privacy error!\"})");
+            }
+            JsonNode req = mapper.readTree(bodyOf(chain.request())).path("req_1");
+            assertEquals("music.srfDissInfo.DissInfo", req.path("module").asText());
+            assertEquals("CgiGetDiss", req.path("method").asText());
+            assertEquals(123L, req.path("param").path("disstid").asLong());
+            assertEquals(4, req.path("param").path("song_begin").asInt());
+            assertEquals(2, req.path("param").path("song_num").asInt());
+            return response(chain, "{\"code\":0,\"req_1\":{\"code\":0,\"data\":{"
+                    + "\"dirinfo\":{\"title\":\"Mix\",\"picurl\":\"http://cover\",\"songnum\":5},"
+                    + "\"songlist\":[{\"mid\":\"last\"}]}}}");
+        }).build();
+
+        PlaylistDetailView detail = new QqMusicClient(client, mapper).fetchPlaylistDetail("123", 3, 2);
+
+        assertEquals(java.util.Arrays.asList("c.y.qq.com", "u.y.qq.com"), hosts);
+        assertEquals("Mix", detail.getName());
+        assertEquals("https://cover", detail.getCoverUrl());
+        assertEquals(Integer.valueOf(5), detail.getTotal());
+        assertEquals(3, detail.getPage());
+        assertEquals(2, detail.getPageSize());
+        assertEquals(1, detail.getList().size());
+        assertEquals("last", detail.getList().get(0).getId());
     }
 
     private Interceptor fakeArtistDetail() {

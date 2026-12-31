@@ -78,6 +78,8 @@ public class MusicPlaybackService {
     private Dl74520Client dl74520;
     @Autowired(required = false)
     private LxScriptClient lxScript;
+    @Autowired(required = false)
+    private LxStreamTicket lxStreamTicket;
     private final PlayUrlVerifier playUrlVerifier;
     private final Executor musicResolverExecutor;
     private final long hedgeDelayMillis;
@@ -905,6 +907,25 @@ public class MusicPlaybackService {
                 || host.equals("kuwo.cn");
     }
 
+    /**
+     * Mirror of DEFAULT_MEDIA_PROXY_ALLOWED_HOSTS in server/ecs-server.mjs:
+     * hosts the /_media proxy will relay. Anything else (bare IPs, unknown
+     * decrypt proxies from LX scripts) must go through the ticket stream,
+     * because the proxy would 403 it. Keep the two lists in sync.
+     */
+    private static boolean isMediaProxyAllowedHost(String host) {
+        String[] allowed = {
+                "kuwo.cn", "tunefree.sayqz.com", "wx.music.tc.qq.com",
+                "music.126.net", "74520.xyz", "gtimg.cn", "qq.com",
+                "126.net", "163.com", "douyinpic.com", "byteimg.com",
+                "pstatp.com",
+        };
+        for (String suffix : allowed) {
+            if (host.equals(suffix) || host.endsWith("." + suffix)) return true;
+        }
+        return false;
+    }
+
     /** Reject loopback, private, link-local and metadata hosts to prevent SSRF. */
     private static boolean isPrivateOrLocalHost(String host) {
         if (host.equals("localhost") || host.endsWith(".localhost")
@@ -957,7 +978,20 @@ public class MusicPlaybackService {
                 && effective != MusicSource.KUWO) {
             return info;
         }
-        info.setProxyPlayUrl("/_media?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8));
+        if (isMediaProxyAllowedHost(host)) {
+            info.setProxyPlayUrl("/_media?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8));
+            return info;
+        }
+        // LX script resolvers return decrypt-proxy URLs on bare IP / unknown
+        // hosts: browsers reject them (cert mismatch) and the /_media proxy
+        // whitelist 403s them, so playback died despite successful resolution.
+        // Hand out a same-origin signed ticket stream instead and keep the
+        // upstream URL server-side. Only these URLs relay through our egress;
+        // known CDNs above stay direct.
+        if (lxStreamTicket != null) {
+            info.setPlayUrl("/api/public/music/lx/stream?ticket=" + lxStreamTicket.issue(url));
+            info.setProxyPlayUrl(null);
+        }
         return info;
     }
 

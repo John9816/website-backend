@@ -1,12 +1,28 @@
 package com.example.website.module.music.application;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.OkHttpClient;
+import okhttp3.ResponseBody;
+import okio.Buffer;
+import okio.ForwardingSource;
+import okio.Okio;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Proves that the streaming CENC path is byte-identical to the original whole-buffer decrypt,
@@ -185,5 +201,75 @@ class QishuiCencStreamTests {
         assertTrue(before.contains("enca"), "fixture must carry the encrypted sample entry");
         assertFalse(after.contains("enca"), "enca must be restored to mp4a");
         assertEquals(base.length, decrypted.length, "patch must not change file length");
+    }
+
+    @Test
+    void rangeReadsDecryptedSamplesBeforeAndAfterCachePublication(@TempDir Path dir) throws Exception {
+        byte[] plain = fixture(false);
+        byte[] encrypted = QishuiCencDecryptor.decrypt(plain, playAuth());
+        int payload = (int) mdat(encrypted)[0] + 8;
+        int split = payload + SIZES[0];
+        CountDownLatch resume = new CountDownLatch(1);
+        CountDownLatch closed = new CountDownLatch(1);
+        AtomicInteger downloads = new AtomicInteger();
+        TuneFreeV1AuthService auth = mock(TuneFreeV1AuthService.class);
+        when(auth.getToken()).thenReturn("test");
+        OkHttpClient http = new OkHttpClient.Builder().addInterceptor(chain -> {
+            if (chain.request().method().equals("POST")) {
+                return QishuiClientTests.response(chain, "{\"success\":true,\"data\":{"
+                        + "\"playUrl\":\"https://audio.test/file\",\"encryption\":{\"SpadeA\":\""
+                        + playAuth() + "\"}}}");
+            }
+            downloads.incrementAndGet();
+            // Hold back the second sample so the first Range must come from the staging file.
+            ForwardingSource source = new ForwardingSource(new Buffer().write(encrypted)) {
+                private int remaining = split;
+
+                @Override
+                public long read(Buffer sink, long byteCount) throws IOException {
+                    if (remaining > 0) {
+                        long read = super.read(sink, Math.min(remaining, byteCount));
+                        remaining -= (int) read;
+                        return read;
+                    }
+                    try {
+                        if (!resume.await(5, TimeUnit.SECONDS)) throw new IOException("reader stalled");
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException(e);
+                    }
+                    return super.read(sink, byteCount);
+                }
+
+                @Override
+                public void close() throws IOException {
+                    super.close();
+                    closed.countDown();
+                }
+            };
+            return QishuiClientTests.response(chain, "").newBuilder()
+                    .body(ResponseBody.create(null, encrypted.length, Okio.buffer(source))).build();
+        }).build();
+        QishuiStreamService service = new QishuiStreamService(auth, http, new ObjectMapper(), dir.toString());
+        try {
+            QishuiStreamService.AudioFile file = service.open("track", "flac24bit");
+            assertEquals(plain.length, file.length());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            file.writeRange(out, payload + 2, split - 1);
+            assertArrayEquals(Arrays.copyOfRange(plain, payload + 2, split), out.toByteArray());
+
+            resume.countDown();
+            assertTrue(closed.await(5, TimeUnit.SECONDS));
+            out.reset();
+            file.writeRange(out, split - 1, plain.length - 1);
+            assertArrayEquals(Arrays.copyOfRange(plain, split - 1, plain.length), out.toByteArray());
+            out.reset();
+            service.open("track", "flac").writeRange(out, 0, plain.length - 1);
+            assertArrayEquals(plain, out.toByteArray());
+            assertEquals(1, downloads.get());
+        } finally {
+            resume.countDown();
+            service.destroy();
+        }
     }
 }

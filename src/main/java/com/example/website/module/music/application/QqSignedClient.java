@@ -1,5 +1,6 @@
 package com.example.website.module.music.application;
 
+import com.example.website.config.OkHttpConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.MediaType;
@@ -7,6 +8,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -68,11 +70,13 @@ public class QqSignedClient {
     private final SecureRandom random = new SecureRandom();
     private final OkHttpClient http;
 
-    public QqSignedClient(ObjectMapper mapper) {
+    public QqSignedClient(ObjectMapper mapper,
+                          @Qualifier(OkHttpConfig.CLIENT_MUSIC) OkHttpClient musicHttpClient) {
         this.mapper = mapper;
-        this.http = new OkHttpClient.Builder()
+        this.http = musicHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
                 .followRedirects(false)
                 .followSslRedirects(false)
                 .build();

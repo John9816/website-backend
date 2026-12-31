@@ -2,16 +2,19 @@ package com.example.website.module.music.application;
 
 import com.example.website.common.MusicBusinessException;
 import com.example.website.common.MusicErrorCode;
+import com.example.website.config.OkHttpConfig;
 import com.example.website.module.music.api.dto.MusicSource;
 import com.example.website.module.music.api.dto.SongSearchItem;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.*;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -28,15 +31,21 @@ public class QqDiscoveryService {
     private final QqCredentialStore store;
     private final ObjectMapper mapper;
     private final MusicCache cache;
+    private final Executor musicDiscoveryExecutor;
     private final OkHttpClient http;
 
-    public QqDiscoveryService(QqCredentialStore store, ObjectMapper mapper, MusicCache cache) {
+    public QqDiscoveryService(QqCredentialStore store, ObjectMapper mapper, MusicCache cache,
+                              @Qualifier(OkHttpConfig.EXECUTOR_MUSIC_DISCOVERY) Executor musicDiscoveryExecutor,
+                              @Qualifier(OkHttpConfig.CLIENT_MUSIC) OkHttpClient musicHttpClient) {
         this.store = store;
         this.cache = cache;
         this.mapper = mapper;
-        this.http = new OkHttpClient.Builder()
+        this.musicDiscoveryExecutor = musicDiscoveryExecutor;
+        this.http = musicHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS).build();
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
+                .build();
     }
 
     /** Returns the 30 daily songs for the bound QQ account. Throws 1003 if not bound. */
@@ -99,7 +108,7 @@ public class QqDiscoveryService {
         // QQ 猜你喜欢电台 id=99；无设备身份时上游回 code=1000，此时用 QQ 雷达推荐顶上（同为官方个性化推荐）。
         List<CompletableFuture<JsonNode>> radioFutures = new ArrayList<>();
         for (int round = 0; round < batchRounds; round++) {
-            radioFutures.add(CompletableFuture.supplyAsync(() -> radioTracks(c)));
+            radioFutures.add(CompletableFuture.supplyAsync(() -> radioTracks(c), musicDiscoveryExecutor));
         }
         for (CompletableFuture<JsonNode> future : radioFutures) {
             if (out.size() >= batchLimit) break;
@@ -120,7 +129,7 @@ public class QqDiscoveryService {
         if (out.size() < batchLimit) {
             for (int page = 1; page <= batchRounds; page++) {
                 int p = page;
-                radarFutures.add(CompletableFuture.supplyAsync(() -> radarSongs(c, p)));
+                radarFutures.add(CompletableFuture.supplyAsync(() -> radarSongs(c, p), musicDiscoveryExecutor));
             }
         }
         for (CompletableFuture<JsonNode> future : radarFutures) {

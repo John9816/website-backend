@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
+    @Query("select u.id from User u")
+    List<Long> findAllIds();
+
     Optional<User> findByUsername(String username);
 
     Optional<User> findByEmailIgnoreCase(String email);

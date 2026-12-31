@@ -3,6 +3,7 @@ package com.example.website.module.music.application;
 import com.example.website.common.BusinessException;
 import com.example.website.common.MusicBusinessException;
 import com.example.website.common.MusicErrorCode;
+import com.example.website.config.OkHttpConfig;
 import com.example.website.module.music.domain.MusicFavorite;
 import com.example.website.module.music.domain.UserPlaylist;
 import com.example.website.module.music.domain.UserPlaylistItem;
@@ -16,6 +17,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -63,16 +65,18 @@ public class QqSyncService {
                          UserPlaylistRepository playlists,
                          UserPlaylistItemRepository playlistItems,
                          ObjectMapper mapper,
-                         QqSignedClient signed) {
+                         QqSignedClient signed,
+                         @Qualifier(OkHttpConfig.CLIENT_MUSIC) OkHttpClient musicHttpClient) {
         this.store = store;
         this.favorites = favorites;
         this.playlists = playlists;
         this.playlistItems = playlistItems;
         this.mapper = mapper;
         this.signed = signed;
-        this.http = new OkHttpClient.Builder()
+        this.http = musicHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(25, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
                 .build();
     }
 

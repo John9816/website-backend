@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,8 +31,7 @@ public class NotificationService {
     @Transactional
     public int sendTo(Long userId, String type, String title, String content, String link) {
         if (userId != null) { send(userId, type, title, content, link); return 1; }
-        List<Long> ids = userRepository.findAll().stream()
-                .map(u -> u.getId()).collect(Collectors.toList());
+        List<Long> ids = userRepository.findAllIds();
         ids.forEach(id -> send(id, type, title, content, link));
         return ids.size();
     }

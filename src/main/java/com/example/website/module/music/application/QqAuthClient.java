@@ -2,9 +2,11 @@ package com.example.website.module.music.application;
 
 import com.example.website.common.MusicBusinessException;
 import com.example.website.common.MusicErrorCode;
+import com.example.website.config.OkHttpConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.*;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -50,9 +52,10 @@ public class QqAuthClient {
     private final OkHttpClient http;
     private final ObjectMapper mapper;
 
-    public QqAuthClient(ObjectMapper mapper) {
+    public QqAuthClient(ObjectMapper mapper,
+                        @Qualifier(OkHttpConfig.CLIENT_MUSIC) OkHttpClient musicHttpClient) {
         this.mapper = mapper;
-        this.http = new OkHttpClient.Builder()
+        this.http = musicHttpClient.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)

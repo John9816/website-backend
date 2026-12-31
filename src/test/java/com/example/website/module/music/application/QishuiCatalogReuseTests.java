@@ -174,6 +174,8 @@ class QishuiCatalogReuseTests {
                 mock(QqTextFallbackClient.class), mock(PlayUrlVerifier.class), Runnable::run, 0L, c, parser);
         assertNull(service.play("qs", "1", "320k").getLyric());
         assertEquals(0, mediaCalls.get(), "a cold play ticket must not wait for catalog I/O");
+        assertEquals(Boolean.TRUE, service.play("qs", "1", "320k").getFromCache());
+        assertEquals(0, mediaCalls.get(), "a cached ticket must not trigger catalog I/O either");
         browse(c, "search");
         PlayInfo warm = service.play("qs", "1", "320k");
         assertEquals("Original", warm.getName());

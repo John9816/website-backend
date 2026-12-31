@@ -8,10 +8,11 @@ import org.springframework.stereotype.Service;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Read-only display-name lookup for other modules. Keeps identity persistence
+ * Read-only user directory for other modules. Keeps identity persistence
  * private so cross-module consumers stay in the application layer.
  */
 @Service
@@ -19,6 +20,10 @@ import java.util.Map;
 public class UserDirectoryService {
 
     private final UserRepository userRepository;
+
+    public List<Long> listAllUserIds() {
+        return userRepository.findAllIds();
+    }
 
     /** Only enabled users are returned; callers never see email/role/password. */
     public Map<Long, UserBriefView> briefs(Collection<Long> userIds) {

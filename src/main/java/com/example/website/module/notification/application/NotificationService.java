@@ -1,6 +1,6 @@
 package com.example.website.module.notification.application;
 
-import com.example.website.module.identity.infrastructure.persistence.UserRepository;
+import com.example.website.module.identity.application.UserDirectoryService;
 import com.example.website.module.notification.api.dto.NotificationView;
 import com.example.website.module.notification.domain.Notification;
 import com.example.website.module.notification.infrastructure.persistence.NotificationRepository;
@@ -16,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationService {
     private final NotificationRepository repository;
-    private final UserRepository userRepository;
+    private final UserDirectoryService userDirectoryService;
 
     /** Internal API for other modules. */
     @Transactional
@@ -31,7 +31,7 @@ public class NotificationService {
     @Transactional
     public int sendTo(Long userId, String type, String title, String content, String link) {
         if (userId != null) { send(userId, type, title, content, link); return 1; }
-        List<Long> ids = userRepository.findAllIds();
+        List<Long> ids = userDirectoryService.listAllUserIds();
         ids.forEach(id -> send(id, type, title, content, link));
         return ids.size();
     }

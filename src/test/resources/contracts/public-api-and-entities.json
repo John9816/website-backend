@@ -45,6 +45,40 @@
         "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
       }
     },
+    "EditorPresence" : {
+      "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=editor_presence, schema=, uniqueConstraints=[]}" ],
+      "fields" : {
+        "at" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "docId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=64, name=doc_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "name" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=128, name=name, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Id{}" ] ]
+      }
+    },
+    "EditorShare" : {
+      "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=editor_share, schema=, uniqueConstraints=[]}" ],
+      "fields" : {
+        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "docId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=64, name=doc_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "token" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=96, name=token, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Id{}" ] ],
+        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
+      }
+    },
+    "EditorUserData" : {
+      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=editor_user_data, schema=, uniqueConstraints=[]}" ],
+      "fields" : {
+        "accessRequests" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=access_requests, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "comments" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=comments, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.CreatedDate{}" ] ],
+        "docs" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=docs, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
+        "mentions" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=mentions, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "notifications" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=notifications, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "templates" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=templates, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "trash" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=trash, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Lob{}" ] ],
+        "updatedAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=updated_at, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}", "org.springframework.data.annotation.LastModifiedDate{}" ] ],
+        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=true, updatable=true}" ] ]
+      }
+    },
     "EmailVerificationCode" : {
       "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=email, created_at, name=idx_email_verification_email_created, unique=false}, javax.persistence.Index{columnList=email, purpose, created_at, name=idx_email_verification_email_purpose_created, unique=false}, javax.persistence.Index{columnList=request_ip, created_at, name=idx_email_verification_ip_created, unique=false}, javax.persistence.Index{columnList=expires_at, name=idx_email_verification_expires, unique=false}, javax.persistence.Index{columnList=used_at, name=idx_email_verification_used, unique=false}], name=email_verification_code, schema=, uniqueConstraints=[]}" ],
       "fields" : {
@@ -318,6 +352,19 @@
         "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
       }
     },
+    "Notification" : {
+      "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=user_id,is_read,created_at, name=idx_notification_user_read_created, unique=false}], name=notification, schema=, uniqueConstraints=[]}" ],
+      "fields" : {
+        "content" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=2000, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "createdAt" : [ "java.time.LocalDateTime", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=created_at, nullable=false, precision=0, scale=0, table=, unique=false, updatable=false}", "org.springframework.data.annotation.CreatedDate{}" ] ],
+        "id" : [ "java.lang.Long", [ "javax.persistence.GeneratedValue{generator=, strategy=IDENTITY}", "javax.persistence.Id{}" ] ],
+        "link" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=500, name=, nullable=true, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "read" : [ "boolean", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=is_read, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "title" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=200, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "type" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=32, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ]
+      }
+    },
     "RedeemCode" : {
       "annotations" : [ "javax.persistence.EntityListeners{value=[org.springframework.data.jpa.domain.support.AuditingEntityListener]}", "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[javax.persistence.Index{columnList=status, created_at, name=idx_redeem_code_status_created, unique=false}, javax.persistence.Index{columnList=membership_type, status, name=idx_redeem_code_type_status, unique=false}], name=redeem_code, schema=, uniqueConstraints=[javax.persistence.UniqueConstraint{columnNames=[code_hash], name=}]}" ],
       "fields" : {
@@ -451,6 +498,15 @@
     },
     "UserQishuiAccount" : {
       "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=user_qishui_account, schema=, uniqueConstraints=[]}" ],
+      "fields" : {
+        "bindingId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=36, name=binding_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "encryptedCredential" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=encrypted_credential, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
+        "userId" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=user_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Id{}" ] ],
+        "version" : [ "java.lang.Long", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=255, name=, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}", "javax.persistence.Version{}" ] ]
+      }
+    },
+    "UserQqAccount" : {
+      "annotations" : [ "javax.persistence.Entity{name=}", "javax.persistence.Table{catalog=, indexes=[], name=user_qq_account, schema=, uniqueConstraints=[]}" ],
       "fields" : {
         "bindingId" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=, insertable=true, length=36, name=binding_id, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
         "encryptedCredential" : [ "java.lang.String", [ "javax.persistence.Column{columnDefinition=LONGTEXT, insertable=true, length=255, name=encrypted_credential, nullable=false, precision=0, scale=0, table=, unique=false, updatable=true}" ] ],
@@ -1654,6 +1710,46 @@
         "seconds" : [ "java.lang.Long", false, true, true ]
       }
     },
+    "ListeningEventRequest" : {
+      "request" : {
+        "artist" : [ "java.lang.String", false, true, true ],
+        "eventId" : [ "java.lang.String", false, true, true ],
+        "name" : [ "java.lang.String", false, true, true ],
+        "seconds" : [ "java.lang.Integer", false, true, true ],
+        "songId" : [ "java.lang.String", false, true, true ],
+        "source" : [ "java.lang.String", false, true, true ],
+        "started" : [ "java.lang.Boolean", false, true, true ]
+      },
+      "response" : {
+        "artist" : [ "java.lang.String", false, true, true ],
+        "eventId" : [ "java.lang.String", false, true, true ],
+        "name" : [ "java.lang.String", false, true, true ],
+        "seconds" : [ "java.lang.Integer", false, true, true ],
+        "songId" : [ "java.lang.String", false, true, true ],
+        "source" : [ "java.lang.String", false, true, true ],
+        "started" : [ "java.lang.Boolean", false, true, true ]
+      }
+    },
+    "ListeningReport" : {
+      "request" : {
+        "activeDays" : [ "int", false, true, true ],
+        "artistCount" : [ "int", false, true, true ],
+        "hourly" : [ "[I", false, true, true ],
+        "playCount" : [ "int", false, true, true ],
+        "topArtists" : [ "java.util.List<ListeningReport$Artist>", false, true, true ],
+        "topTracks" : [ "java.util.List<ListeningReport$Track>", false, true, true ],
+        "trackCount" : [ "int", false, true, true ]
+      },
+      "response" : {
+        "activeDays" : [ "int", false, true, true ],
+        "artistCount" : [ "int", false, true, true ],
+        "hourly" : [ "[I", false, true, true ],
+        "playCount" : [ "int", false, true, true ],
+        "topArtists" : [ "java.util.List<ListeningReport$Artist>", false, true, true ],
+        "topTracks" : [ "java.util.List<ListeningReport$Track>", false, true, true ],
+        "trackCount" : [ "int", false, true, true ]
+      }
+    },
     "LoginRequest" : {
       "request" : {
         "email" : [ "java.lang.String", false, true, true ],
@@ -1972,6 +2068,26 @@
       }
     },
     "NeteasePlaybackQuality" : [ "STANDARD", "EXHIGH", "LOSSLESS", "HIRES", "JYEFFECT", "SKY", "JYMASTER" ],
+    "NotificationView" : {
+      "request" : {
+        "content" : [ "java.lang.String", false, true, true ],
+        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
+        "id" : [ "java.lang.Long", false, true, true ],
+        "link" : [ "java.lang.String", false, true, true ],
+        "read" : [ "boolean", false, true, true ],
+        "title" : [ "java.lang.String", false, true, true ],
+        "type" : [ "java.lang.String", false, true, true ]
+      },
+      "response" : {
+        "content" : [ "java.lang.String", false, true, true ],
+        "createdAt" : [ "java.time.LocalDateTime", false, true, true ],
+        "id" : [ "java.lang.Long", false, true, true ],
+        "link" : [ "java.lang.String", false, true, true ],
+        "read" : [ "boolean", false, true, true ],
+        "title" : [ "java.lang.String", false, true, true ],
+        "type" : [ "java.lang.String", false, true, true ]
+      }
+    },
     "PageView" : {
       "request" : {
         "items" : [ "java.util.List<java.lang.Object>", false, true, true ],
@@ -2017,6 +2133,7 @@
         "name" : [ "java.lang.String", false, true, true ],
         "playAuth" : [ "java.lang.String", false, true, true ],
         "playUrl" : [ "java.lang.String", false, true, true ],
+        "proxyPlayUrl" : [ "java.lang.String", false, true, true ],
         "requestedQuality" : [ "java.lang.String", false, true, true ],
         "source" : [ "MusicSource", false, true, true ]
       },
@@ -2038,6 +2155,7 @@
         "name" : [ "java.lang.String", false, true, true ],
         "playAuth" : [ "java.lang.String", false, true, true ],
         "playUrl" : [ "java.lang.String", false, true, true ],
+        "proxyPlayUrl" : [ "java.lang.String", false, true, true ],
         "requestedQuality" : [ "java.lang.String", false, true, true ],
         "source" : [ "MusicSource", false, true, true ]
       }
@@ -2262,6 +2380,56 @@
         "source" : [ "MusicSource", false, true, true ]
       }
     },
+    "QqAccountView" : {
+      "request" : {
+        "avatarUrl" : [ "java.lang.String", false, true, true ],
+        "bound" : [ "boolean", false, true, true ],
+        "expiresAt" : [ "java.time.Instant", false, true, true ],
+        "nickname" : [ "java.lang.String", false, true, true ],
+        "pollIntervalSeconds" : [ "java.lang.Integer", false, true, true ],
+        "qrcode" : [ "java.lang.String", false, true, true ],
+        "qrcodeUrl" : [ "java.lang.String", false, true, true ],
+        "sessionExpiresAt" : [ "java.time.Instant", false, true, true ],
+        "sessionId" : [ "java.lang.String", false, true, true ],
+        "status" : [ "java.lang.String", false, true, true ]
+      },
+      "response" : {
+        "avatarUrl" : [ "java.lang.String", false, true, true ],
+        "bound" : [ "boolean", false, true, true ],
+        "expiresAt" : [ "java.time.Instant", false, true, true ],
+        "nickname" : [ "java.lang.String", false, true, true ],
+        "pollIntervalSeconds" : [ "java.lang.Integer", false, true, true ],
+        "qrcode" : [ "java.lang.String", false, true, true ],
+        "qrcodeUrl" : [ "java.lang.String", false, true, true ],
+        "sessionExpiresAt" : [ "java.time.Instant", false, true, true ],
+        "sessionId" : [ "java.lang.String", false, true, true ],
+        "status" : [ "java.lang.String", false, true, true ]
+      }
+    },
+    "RecognizeRequest" : {
+      "request" : {
+        "audioFP" : [ "java.lang.String", false, true, true ],
+        "duration" : [ "java.lang.Integer", false, true, true ],
+        "sessionId" : [ "java.lang.String", false, true, true ]
+      },
+      "response" : {
+        "audioFP" : [ "java.lang.String", false, true, true ],
+        "duration" : [ "java.lang.Integer", false, true, true ],
+        "sessionId" : [ "java.lang.String", false, true, true ]
+      }
+    },
+    "RecognizeResultView" : {
+      "request" : {
+        "matched" : [ "boolean", false, true, true ],
+        "song" : [ "SongSearchItem", false, true, true ],
+        "startTimeMs" : [ "java.lang.Long", false, true, true ]
+      },
+      "response" : {
+        "matched" : [ "boolean", false, true, true ],
+        "song" : [ "SongSearchItem", false, true, true ],
+        "startTimeMs" : [ "java.lang.Long", false, true, true ]
+      }
+    },
     "RedeemCodeAdminView" : {
       "request" : {
         "code" : [ "java.lang.String", false, true, true ],
@@ -2410,6 +2578,22 @@
         "source" : [ "MusicSource", false, true, true ],
         "total" : [ "java.lang.Long", false, true, true ],
         "type" : [ "MusicSearchType", false, true, true ]
+      }
+    },
+    "SendNotificationRequest" : {
+      "request" : {
+        "content" : [ "java.lang.String", false, true, true ],
+        "link" : [ "java.lang.String", false, true, true ],
+        "title" : [ "java.lang.String", false, true, true ],
+        "type" : [ "java.lang.String", false, true, true ],
+        "userId" : [ "java.lang.Long", false, true, true ]
+      },
+      "response" : {
+        "content" : [ "java.lang.String", false, true, true ],
+        "link" : [ "java.lang.String", false, true, true ],
+        "title" : [ "java.lang.String", false, true, true ],
+        "type" : [ "java.lang.String", false, true, true ],
+        "userId" : [ "java.lang.Long", false, true, true ]
       }
     },
     "SongSearchItem" : {
@@ -2882,6 +3066,69 @@
       } ],
       "returns" : "ApiResponse<java.lang.Void>"
     },
+    "{DELETE [/api/user/editor/access-requests/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{DELETE [/api/user/editor/comments/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{DELETE [/api/user/editor/docs/{id}/share]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{DELETE [/api/user/editor/docs/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{DELETE [/api/user/editor/templates/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{DELETE [/api/user/editor/trash/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
     "{DELETE [/api/user/music/favorites]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -2978,6 +3225,13 @@
       }, {
         "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
         "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.lang.Void>>"
+    },
+    "{DELETE [/api/v1/music/qq/account]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
       } ],
       "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.lang.Void>>"
     },
@@ -3129,6 +3383,20 @@
       } ],
       "returns" : "ApiResponse<java.util.List<CategoryView>>"
     },
+    "{GET [/api/public/editor/files/{name:.+}]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<byte[]>"
+    },
+    "{GET [/api/public/editor/share/{token}]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
     "{GET [/api/public/image/shared]}" : {
       "parameters" : [ {
         "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
@@ -3153,6 +3421,19 @@
       "parameters" : [ ],
       "returns" : "ApiResponse<PerformanceMetrics$Snapshot>"
     },
+    "{GET [/api/public/music/dl/stream]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=ticket}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestHeader{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=Range}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletResponse"
+      } ],
+      "returns" : "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody"
+    },
     "{GET [/api/public/music/installer/latest]}" : {
       "parameters" : [ ],
       "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>"
@@ -3166,6 +3447,19 @@
         "type" : "int"
       } ],
       "returns" : "ApiResponse<ListenRankingView>"
+    },
+    "{GET [/api/public/music/lx/stream]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=ticket}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestHeader{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=Range}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletResponse"
+      } ],
+      "returns" : "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody"
     },
     "{GET [/api/public/music/qishui/stream], produces [audio/mp4]}" : {
       "parameters" : [ {
@@ -3197,6 +3491,10 @@
         "type" : "javax.servlet.http.HttpServletRequest"
       } ],
       "returns" : "ApiResponse<java.util.List<CategoryView>>"
+    },
+    "{GET [/api/public/ui/tabs]}" : {
+      "parameters" : [ ],
+      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Boolean>>"
     },
     "{GET [/api/user/ai/conversations/{id}/messages]}" : {
       "parameters" : [ {
@@ -3268,6 +3566,129 @@
       } ],
       "returns" : "ApiResponse<UserCreditView>"
     },
+    "{GET [/api/user/editor/access-requests]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
+        "type" : "boolean"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/comments]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/doc-meta/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/docs/{id}/share]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/docs/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/docs]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/health]}" : {
+      "parameters" : [ ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/mentions]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
+        "type" : "boolean"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/my-access-requests]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/notifications]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
+        "type" : "boolean"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/presence]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/stats]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/templates/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/templates]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{GET [/api/user/editor/trash]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
     "{GET [/api/user/me]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -3331,6 +3752,13 @@
       } ],
       "returns" : "ApiResponse<MyListenTimeView>"
     },
+    "{GET [/api/user/music/listening/report]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "ApiResponse<ListeningReport>"
+    },
     "{GET [/api/user/music/playlist-favorites/status]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -3385,6 +3813,29 @@
         "type" : "java.lang.String"
       } ],
       "returns" : "ApiResponse<MusicShareView>"
+    },
+    "{GET [/api/user/notifications/unread-count]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Long>>"
+    },
+    "{GET [/api/user/notifications]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
+        "type" : "boolean"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=0, name=, required=true, value=}" ],
+        "type" : "int"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
+        "type" : "int"
+      } ],
+      "returns" : "ApiResponse<PageView<NotificationView>>"
     },
     "{GET [/api/v1/books/chapters]}" : {
       "parameters" : [ {
@@ -3578,6 +4029,21 @@
       }, {
         "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
         "type" : "boolean"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.Integer"
       } ],
       "returns" : "ApiResponse<PlayInfo>"
     },
@@ -3677,6 +4143,64 @@
       } ],
       "returns" : "ApiResponse<SongSearchItem>"
     },
+    "{GET [/api/v1/music/qq/account]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<QqAccountView>>"
+    },
+    "{GET [/api/v1/music/qq/auth/qr/{sessionId}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<QqAccountView>>"
+    },
+    "{GET [/api/v1/music/qq/discovery/guess]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=4, name=, required=true, value=}" ],
+        "type" : "int"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{GET [/api/v1/music/qq/discovery]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{GET [/api/v1/music/qq/library/liked]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{GET [/api/v1/music/qq/library/playlist/tracks]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{GET [/api/v1/music/qq/library/playlists]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
     "{GET [/api/v1/music/search]}" : {
       "parameters" : [ {
         "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
@@ -3695,6 +4219,19 @@
         "type" : "int"
       } ],
       "returns" : "ApiResponse<SearchResultView>"
+    },
+    "{GET [/api/v1/music/similar]}" : {
+      "parameters" : [ {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=20, name=, required=true, value=}" ],
+        "type" : "int"
+      } ],
+      "returns" : "ApiResponse<java.util.List<SongSearchItem>>"
     },
     "{GET [/api/v1/music/toplist/detail]}" : {
       "parameters" : [ {
@@ -3937,6 +4474,21 @@
       }, {
         "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=false, name=, required=true, value=}" ],
         "type" : "boolean"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestParam{defaultValue=\n\t\t\n\t\t\n\n\t\t\t\t\n, name=, required=false, value=}" ],
+        "type" : "java.lang.Integer"
       } ],
       "returns" : "ApiResponse<PlayInfo>"
     },
@@ -4065,6 +4617,45 @@
       } ],
       "returns" : "ApiResponse<GeneratedImageView>"
     },
+    "{PATCH [/api/user/editor/access-requests/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{PATCH [/api/user/editor/docs/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{PATCH [/api/user/editor/templates/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
     "{PATCH [/api/user/music/playlists/{id}]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -4182,6 +4773,13 @@
         "type" : "BatchMembershipExtendRequest"
       } ],
       "returns" : "ApiResponse<java.lang.Void>"
+    },
+    "{POST [/api/admin/notifications]}" : {
+      "parameters" : [ {
+        "annotations" : [ "javax.validation.Valid{}", "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "SendNotificationRequest"
+      } ],
+      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Integer>>"
     },
     "{POST [/api/admin/redeem-codes/{id}/revoke]}" : {
       "parameters" : [ {
@@ -4369,6 +4967,152 @@
       } ],
       "returns" : "ApiResponse<UserCreditView>"
     },
+    "{POST [/api/user/editor/access-request]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/access-requests/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/comments/{id}/reply]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/comments]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/docs/{id}/share]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/docs]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/heartbeat]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/mention]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/mentions/read-all]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/notifications/read-all]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/templates]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/trash/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/upload/audio], consumes [application/json]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
+    "{POST [/api/user/editor/upload], consumes [application/json]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
+    },
     "{POST [/api/user/membership/redeem]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -4398,6 +5142,16 @@
         "type" : "MusicFavoriteRequest"
       } ],
       "returns" : "ApiResponse<MusicFavoriteView>"
+    },
+    "{POST [/api/user/music/listening/event]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "javax.validation.Valid{}", "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "ListeningEventRequest"
+      } ],
+      "returns" : "ApiResponse<java.lang.Void>"
     },
     "{POST [/api/user/music/listening/heartbeat]}" : {
       "parameters" : [ {
@@ -4472,6 +5226,23 @@
       } ],
       "returns" : "ApiResponse<MusicShareView>"
     },
+    "{POST [/api/user/notifications/read-all]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "ApiResponse<java.util.Map<java.lang.String, java.lang.Integer>>"
+    },
+    "{POST [/api/user/notifications/{id}/read]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.Long"
+      } ],
+      "returns" : "ApiResponse<java.lang.Void>"
+    },
     "{POST [/api/v1/books/user-sources/import]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -4522,6 +5293,41 @@
       } ],
       "returns" : "org.springframework.http.ResponseEntity<ApiResponse<QishuiRoamingPageView>>"
     },
+    "{POST [/api/v1/music/qq/account/refresh]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<QqAccountView>>"
+    },
+    "{POST [/api/v1/music/qq/auth/qr]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<QqAccountView>>"
+    },
+    "{POST [/api/v1/music/qq/library/sync/liked]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{POST [/api/v1/music/qq/library/sync/playlists]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<ApiResponse<java.util.Map<java.lang.String, java.lang.Object>>>"
+    },
+    "{POST [/api/v1/music/recognize]}" : {
+      "parameters" : [ {
+        "annotations" : [ "javax.validation.Valid{}", "org.springframework.web.bind.annotation.RequestBody{required=true}" ],
+        "type" : "RecognizeRequest"
+      } ],
+      "returns" : "ApiResponse<RecognizeResultView>"
+    },
     "{PUT [/api/admin/categories/{id} || /api/user/categories/{id}]}" : {
       "parameters" : [ {
         "annotations" : [ ],
@@ -4570,6 +5376,19 @@
         "type" : "AdminUserUpdateRequest"
       } ],
       "returns" : "ApiResponse<AdminUserView>"
+    },
+    "{PUT [/api/user/editor/docs/{id}]}" : {
+      "parameters" : [ {
+        "annotations" : [ ],
+        "type" : "javax.servlet.http.HttpServletRequest"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.PathVariable{name=, required=true, value=}" ],
+        "type" : "java.lang.String"
+      }, {
+        "annotations" : [ "org.springframework.web.bind.annotation.RequestBody{required=false}" ],
+        "type" : "java.util.Map<java.lang.String, java.lang.Object>"
+      } ],
+      "returns" : "org.springframework.http.ResponseEntity<?>"
     },
     "{PUT [/api/user/profile]}" : {
       "parameters" : [ {

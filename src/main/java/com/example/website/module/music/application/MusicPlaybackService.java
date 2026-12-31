@@ -139,8 +139,9 @@ public class MusicPlaybackService {
             if (acceptCachedPlayInfo(cached)) {
                 PlayInfo response = copyWithFromCache(cached);
                 response.setRequestedQuality(quality.getRequestedValue());
-                if (source == MusicSource.QISHUI) qishui.enrichCachedPlayback(response);
-                if (PlayMetadataEnricher.coreMetaMissing(response)) {
+                if (source == MusicSource.QISHUI) {
+                    qishui.enrichCachedPlayback(response);
+                } else if (PlayMetadataEnricher.coreMetaMissing(response)) {
                     enricher.enrichMetadataFromCatalog(response, source, sid);
                     if (!PlayMetadataEnricher.coreMetaMissing(response)) {
                         cachePlayInfo(key, response);
@@ -171,7 +172,6 @@ public class MusicPlaybackService {
                 response.setRequestedQuality(quality.getRequestedValue());
                 if (source == MusicSource.QISHUI) {
                     qishui.enrichCachedPlayback(response);
-                    enricher.enrichMetadataFromCatalog(response, source, sid);
                 }
                 urlRouter.attachProxyPlayUrl(response);
                 boolean cacheHit = Boolean.TRUE.equals(response.getFromCache());

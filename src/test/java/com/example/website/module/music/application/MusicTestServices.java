@@ -25,9 +25,12 @@ final class MusicTestServices {
         MusicMetrics metrics = new MusicMetrics(new SimpleMeterRegistry());
         MusicLyricService lyrics = new MusicLyricService(cache, qq, ne, kw, pay, fallback, metrics);
         org.springframework.test.util.ReflectionTestUtils.setField(lyrics, "qishui", qs);
+        // Existing resolver tests inspect upstream URLs without a ticket issuer.
+        PlayUrlRouter router = new PlayUrlRouter(null);
         return new MusicService(new MusicSearchService(cache, qq, ne, kw, qs, metrics),
                 new MusicCatalogService(cache, qq, ne, kw, qs),
-                new MusicPlaybackService(cache, config, qq, ne, kw, chksz, pay, fallback, verifier,
-                        executor, hedgeDelay, metrics, qs, parser), lyrics);
+                new MusicPlaybackService(cache, config, qq, chksz, fallback, executor, hedgeDelay,
+                        metrics, qs, parser, router,
+                        new PlayMetadataEnricher(qq, ne, kw, qs, executor)), lyrics);
     }
 }

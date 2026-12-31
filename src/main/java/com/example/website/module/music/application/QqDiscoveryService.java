@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -26,10 +27,12 @@ public class QqDiscoveryService {
 
     private final QqCredentialStore store;
     private final ObjectMapper mapper;
+    private final MusicCache cache;
     private final OkHttpClient http;
 
-    public QqDiscoveryService(QqCredentialStore store, ObjectMapper mapper) {
+    public QqDiscoveryService(QqCredentialStore store, ObjectMapper mapper, MusicCache cache) {
         this.store = store;
+        this.cache = cache;
         this.mapper = mapper;
         this.http = new OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
@@ -38,6 +41,10 @@ public class QqDiscoveryService {
 
     /** Returns the 30 daily songs for the bound QQ account. Throws 1003 if not bound. */
     public List<SongSearchItem> dailySongs(Long userId) {
+        String cacheKey = "music:qq:daily:" + userId;
+        @SuppressWarnings("unchecked")
+        List<SongSearchItem> cached = cache.get(cacheKey, List.class);
+        if (cached != null) return cached;
         QqCredential c = credential(userId);
         String body = "{\"comm\":{" + androidComm(c) + "},\"req_0\":{\"module\":\"music.srfDissInfo.aiDissInfo\","
                 + "\"method\":\"uniform_get_Dissinfo\",\"param\":{\"dirid\":202,\"optype\":3,"
@@ -67,6 +74,7 @@ public class QqDiscoveryService {
                 }
             }
             if (out.isEmpty()) log.warn("QQ daily songs returned empty list for userId={}", userId);
+            else cache.put(cacheKey, out, 10L * 60L);
             return out;
         } catch (IOException e) {
             throw upstream(e.getMessage());
@@ -89,8 +97,13 @@ public class QqDiscoveryService {
         Set<String> seen = new HashSet<>();
         List<SongSearchItem> out = new ArrayList<>();
         // QQ 猜你喜欢电台 id=99；无设备身份时上游回 code=1000，此时用 QQ 雷达推荐顶上（同为官方个性化推荐）。
-        for (int round = 0; round < batchRounds && out.size() < batchLimit; round++) {
-            JsonNode tracks = radioTracks(c);
+        List<CompletableFuture<JsonNode>> radioFutures = new ArrayList<>();
+        for (int round = 0; round < batchRounds; round++) {
+            radioFutures.add(CompletableFuture.supplyAsync(() -> radioTracks(c)));
+        }
+        for (CompletableFuture<JsonNode> future : radioFutures) {
+            if (out.size() >= batchLimit) break;
+            JsonNode tracks = future.join();
             if (tracks == null || !tracks.isArray() || tracks.isEmpty()) break;
             int added = 0;
             for (JsonNode t : tracks) {
@@ -103,8 +116,16 @@ public class QqDiscoveryService {
             }
             if (added == 0) break;
         }
-        for (int page = 1; out.size() < batchLimit && page <= batchRounds; page++) {
-            JsonNode songs = radarSongs(c, page);
+        List<CompletableFuture<JsonNode>> radarFutures = new ArrayList<>();
+        if (out.size() < batchLimit) {
+            for (int page = 1; page <= batchRounds; page++) {
+                int p = page;
+                radarFutures.add(CompletableFuture.supplyAsync(() -> radarSongs(c, p)));
+            }
+        }
+        for (CompletableFuture<JsonNode> future : radarFutures) {
+            if (out.size() >= batchLimit) break;
+            JsonNode songs = future.join();
             if (songs == null || !songs.isArray() || songs.isEmpty()) break;
             for (JsonNode t : songs) {
                 JsonNode track = t.hasNonNull("Track") ? t.get("Track") : (t.hasNonNull("track") ? t.get("track") : t);

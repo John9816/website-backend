@@ -18,6 +18,7 @@ public class OkHttpConfig {
     public static final String CLIENT_IMAGE_UPSTREAM = "imageUpstreamHttpClient";
     public static final String CLIENT_MUSIC = "musicHttpClient";
     public static final String CLIENT_MUSIC_THIRD_PARTY = "musicThirdPartyHttpClient";
+    public static final String EXECUTOR_MUSIC_DISCOVERY = "musicDiscoveryExecutor";
     public static final String EXECUTOR_MUSIC_RESOLVER = "musicResolverExecutor";
     public static final String CLIENT_MUSIC_STREAM = "musicStreamHttpClient";
     public static final String CLIENT_QUICK = "quickHttpClient";
@@ -179,6 +180,19 @@ public class OkHttpConfig {
         executor.setQueueCapacity(500);
         executor.setThreadNamePrefix("image-persist-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+        return executor;
+    }
+
+    @Bean(name = EXECUTOR_MUSIC_DISCOVERY, destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor musicDiscoveryExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(8);
+        executor.setQueueCapacity(32);
+        executor.setThreadNamePrefix("music-discovery-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(false);
         executor.initialize();
         return executor;

@@ -62,7 +62,7 @@ public class KbDocService {
     private final KbTagService tagService;
     private final KbImageDocumentNormalizer imageDocumentNormalizer;
     private final TransactionTemplate transactionTemplate;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     public KbDocView get(Long userId, Long id) {
         KbDoc d = requireOwned(userId, id);

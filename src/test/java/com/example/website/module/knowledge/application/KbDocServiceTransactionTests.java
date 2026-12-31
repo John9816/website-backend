@@ -9,6 +9,7 @@ import com.example.website.module.knowledge.infrastructure.persistence.KbDocTagR
 import com.example.website.module.knowledge.infrastructure.persistence.KbDocVersionRepository;
 import com.example.website.module.knowledge.infrastructure.persistence.KbSpaceRepository;
 import com.example.website.module.knowledge.infrastructure.persistence.KbTagRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.transaction.support.TransactionCallback;
@@ -74,6 +75,6 @@ class KbDocServiceTransactionTests {
             }
         };
         return new KbDocService(docs, versions, docTags, shares, spaces, tags,
-                spaceService, tagService, normalizer, inlineTransaction);
+                spaceService, tagService, normalizer, inlineTransaction, new ObjectMapper());
     }
 }

@@ -1,7 +1,7 @@
 package com.example.website.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.example.website.common.ApiResponse;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,6 +33,12 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final AppProperties props;
+    private final ObjectMapper objectMapper;
+
+    private ObjectNode securityError(int code, String message) {
+        // Keep data explicit even when Jackson omits null properties.
+        return objectMapper.createObjectNode().put("code", code).put("message", message).putNull("data");
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -53,15 +59,15 @@ public class SecurityConfig {
                             || req.getRequestURI().startsWith("/api/v1/videos/")
                             ? "需要登录才能播放"
                             : "Unauthorized";
-                    new ObjectMapper().writeValue(resp.getWriter(),
-                            ApiResponse.error(401, message));
+                    objectMapper.writeValue(resp.getWriter(),
+                            securityError(401, message));
                 })
                 .accessDeniedHandler((req, resp, ex) -> {
                     resp.setStatus(403);
                     resp.setContentType(MediaType.APPLICATION_JSON_VALUE);
                     resp.setCharacterEncoding("UTF-8");
-                    new ObjectMapper().writeValue(resp.getWriter(),
-                            ApiResponse.error(403, "Forbidden"));
+                    objectMapper.writeValue(resp.getWriter(),
+                            securityError(403, "Forbidden"));
                 })
                 .and()
                 .authorizeRequests()

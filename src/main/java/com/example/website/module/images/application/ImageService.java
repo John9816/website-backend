@@ -63,6 +63,7 @@ public class ImageService {
     @Qualifier(OkHttpConfig.CLIENT_IMAGE_UPSTREAM)
     private final OkHttpClient okHttpClient;
     private final ObjectMapper objectMapper;
+    @Qualifier("imageGenSubExecutor")
     private final Executor imageGenSubExecutor;
 
     public String resolveModel(String requestedModel) {

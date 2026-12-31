@@ -74,7 +74,7 @@ public class LxScriptClient {
     private static final long LOAD_TIMEOUT_MS = 15_000L;
 
     private final SysConfigService configService;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper;
     private final Object lock = new Object();
 
     private Process process;
@@ -84,8 +84,9 @@ public class LxScriptClient {
     private long loadedScriptMtime = -1L;
     private String loadedScriptPath;
 
-    public LxScriptClient(SysConfigService configService) {
+    public LxScriptClient(SysConfigService configService, ObjectMapper mapper) {
         this.configService = configService;
+        this.mapper = mapper;
     }
 
     public boolean isEnabled() {

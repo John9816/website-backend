@@ -5,6 +5,7 @@ import com.example.website.config.AppProperties.VideoSources.WarehouseConfig;
 import com.example.website.module.video.api.dto.VideoSourceCapability;
 import com.example.website.module.video.api.dto.VideoSourceKind;
 import com.example.website.module.video.api.dto.VideoSourceView;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -24,13 +25,15 @@ import static org.mockito.Mockito.when;
 
 class VideoSourceGatewayTest {
 
+    private final ObjectMapper mapper = new ObjectMapper();
+
     @Test
     void forwardsOnlyRegisteredSourceToInProcessJavaExecutor() {
         VideoSourceCatalog catalog = catalog("ngzmods", "site");
         JavaVideoProviderExecutor executor = mock(JavaVideoProviderExecutor.class);
         when(executor.execute(isNull(), anyString(), anyInt(), anyInt(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Collections.<String, Object>singletonMap("ok", Boolean.TRUE));
-        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor,
+        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor, mapper,
                 Collections.singletonList(source("ngzmods::site", "site", VideoSourceCapability.TVBOX_JS, true)));
 
         Map<String, Object> result = gateway.execute(
@@ -45,7 +48,7 @@ class VideoSourceGatewayTest {
     void rejectsUnknownOrDisabledSourcesBeforeJavaExecution() {
         VideoSourceCatalog catalog = catalog("ngzmods", "site");
         JavaVideoProviderExecutor executor = mock(JavaVideoProviderExecutor.class);
-        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor, Arrays.asList(
+        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor, mapper, Arrays.asList(
                 source("ngzmods::site", "site", VideoSourceCapability.TVBOX_JS, true),
                 source("ngzmods::disabled", "disabled", VideoSourceCapability.TVBOX_JS, false)));
 
@@ -60,7 +63,7 @@ class VideoSourceGatewayTest {
     void rejectsSourcesWithoutPureJavaImplementation() {
         VideoSourceCatalog catalog = catalog("ngzmods", "android");
         JavaVideoProviderExecutor executor = mock(JavaVideoProviderExecutor.class);
-        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor,
+        VideoSourceGateway gateway = new VideoSourceGateway(catalog, executor, mapper,
                 Collections.singletonList(source("ngzmods::android", "android",
                         VideoSourceCapability.UNSUPPORTED, true)));
 

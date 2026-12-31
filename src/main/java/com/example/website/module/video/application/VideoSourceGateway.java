@@ -56,7 +56,6 @@ public class VideoSourceGateway {
     private final VideoSourceCatalog catalog;
     private final JavaVideoProviderExecutor executor;
     private final OkHttpClient configClient;
-    private final ObjectMapper mapper;
     private final TvboxConfigParser parser;
     private final Cache<String, TvboxConfig> configCache;
     private final List<VideoSourceView> fixedSources;
@@ -76,7 +75,6 @@ public class VideoSourceGateway {
                               ObjectMapper mapper,
                               PerformanceSingleFlight singleFlight) {
         this.catalog = catalog;
-        this.mapper = mapper;
         this.parser = new TvboxConfigParser(mapper,
                 Math.max(1024, properties.getVideoSources().getProviderConfigMaxBytes()));
         this.configCache = Caffeine.newBuilder()
@@ -99,11 +97,11 @@ public class VideoSourceGateway {
     /** Constructor used by focused unit tests and embedded callers. */
     public VideoSourceGateway(VideoSourceCatalog catalog,
                               JavaVideoProviderExecutor executor,
+                              ObjectMapper mapper,
                               List<VideoSourceView> fixedSources) {
         this.catalog = catalog;
         this.executor = executor;
         this.configClient = null;
-        this.mapper = new ObjectMapper();
         this.parser = new TvboxConfigParser(mapper, 512 * 1024);
         this.configCache = Caffeine.newBuilder().maximumSize(1).build();
         this.fixedSources = fixedSources == null ? null : Collections.unmodifiableList(new ArrayList<>(fixedSources));

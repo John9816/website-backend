@@ -25,7 +25,7 @@ import java.util.*;
 public class KbDocumentService {
 
     private final KbDocumentRepository documentRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
     private final Parser markdownParser = Parser.builder().build();
     private final HtmlRenderer htmlRenderer = HtmlRenderer.builder().build();
 

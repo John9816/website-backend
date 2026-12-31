@@ -73,7 +73,7 @@ public class ImageTaskService {
         final Long taskId = task.getId();
         imageGenExecutor.execute(() -> process(taskId, userId, req));
 
-        return ImageTaskView.from(task);
+        return ImageTaskView.from(task, objectMapper);
     }
 
     public ImageTaskView submitEdit(Long userId, ImageEditRequest req) {
@@ -98,13 +98,13 @@ public class ImageTaskService {
         final Long taskId = task.getId();
         imageGenExecutor.execute(() -> processEdit(taskId, userId, req));
 
-        return ImageTaskView.from(task);
+        return ImageTaskView.from(task, objectMapper);
     }
 
     public ImageTaskView status(Long userId, Long taskId) {
         ImageGenerationTask task = taskRepository.findByIdAndUserId(taskId, userId)
                 .orElseThrow(() -> new BusinessException(404, "Task not found"));
-        return ImageTaskView.from(task);
+        return ImageTaskView.from(task, objectMapper);
     }
 
     public PageView<ImageTaskView> listRecoverable(Long userId, int page, int size) {
@@ -118,7 +118,9 @@ public class ImageTaskService {
                         ImageGenerationTask.STATUS_FAILED),
                 PageRequest.of(safePage, safeSize));
         return new PageView<>(
-                result.getContent().stream().map(ImageTaskView::from).collect(Collectors.toList()),
+                result.getContent().stream()
+                        .map(task -> ImageTaskView.from(task, objectMapper))
+                        .collect(Collectors.toList()),
                 result.getTotalElements(),
                 result.getNumber(),
                 result.getSize());
@@ -141,7 +143,7 @@ public class ImageTaskService {
                 final Long persistedRetryTaskId = task.getId();
                 final ImageGenerationTask retryTask = task;
                 imageGenExecutor.execute(() -> persistExistingResult(persistedRetryTaskId, userId, retryTask, persistedRetry));
-                return ImageTaskView.from(task);
+                return ImageTaskView.from(task, objectMapper);
             }
             requireImageAccess(userId, "需要有效会员才能重试 AI 生图任务，请先兑换会员卡");
             checkDailyLimit(userId);
@@ -162,7 +164,7 @@ public class ImageTaskService {
         final Long retryTaskId = task.getId();
         imageGenExecutor.execute(() -> process(retryTaskId, userId, req));
 
-        return ImageTaskView.from(task);
+        return ImageTaskView.from(task, objectMapper);
     }
 
     private void checkDailyLimit(Long userId) {

@@ -13,8 +13,6 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class ImageTaskView {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private Long id;
     private String prompt;
     private String size;
@@ -27,11 +25,11 @@ public class ImageTaskView {
     private LocalDateTime updatedAt;
     private LocalDateTime completedAt;
 
-    public static ImageTaskView from(ImageGenerationTask t) {
+    public static ImageTaskView from(ImageGenerationTask t, ObjectMapper mapper) {
         ImageGenerationsResponse result = null;
         if (ImageGenerationTask.STATUS_COMPLETED.equals(t.getStatus()) && t.getResultJson() != null) {
             try {
-                result = MAPPER.readValue(t.getResultJson(), ImageGenerationsResponse.class);
+                result = mapper.readValue(t.getResultJson(), ImageGenerationsResponse.class);
             } catch (Exception ignore) {
             }
         }

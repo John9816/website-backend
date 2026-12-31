@@ -78,7 +78,10 @@ public class MusicPlaybackService {
     private Dl74520Client dl74520;
     @Autowired(required = false)
     private LxScriptClient lxScript;
-    @Autowired(required = false)
+    // Required (not optional): if this bean/class is ever missing from the
+    // deployed jar, fail startup loudly instead of silently handing raw
+    // LX decrypt-proxy IP URLs to browsers (2026-12-31 regression).
+    @Autowired
     private LxStreamTicket lxStreamTicket;
     private final PlayUrlVerifier playUrlVerifier;
     private final Executor musicResolverExecutor;
@@ -561,7 +564,14 @@ public class MusicPlaybackService {
             }
             ttlSeconds = Math.min(ttlSeconds, safeTtl);
         }
-        cache.put(key, info, ttlSeconds);
+        // Store a copy: callers mutate the returned PlayInfo in
+        // attachProxyPlayUrl (ticket/proxy rewriting); the cache must keep
+        // the original absolute upstream URL so every cache hit re-runs
+        // the same ticket/proxy分流 on a fresh copy.
+        PlayInfo stored = copyPlayInfo(info);
+        stored.setFromCache(null);
+        stored.setProxyPlayUrl(null);
+        cache.put(key, stored, ttlSeconds);
     }
 
     private void logResolverAttempt(MusicSource source,
